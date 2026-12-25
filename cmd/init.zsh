@@ -1,0 +1,163 @@
+# Load this integration after your own alias definitions.
+\builtin zmodload zsh/parameter
+\builtin typeset -gA _findo_managed_aliases
+
+function _findo_alias_input {
+  emulate -L zsh
+  local name
+  for name in "${(@ok)aliases}"; do
+    builtin printf '%s\0%s\0' "$name" "${aliases[$name]}"
+  done
+  builtin printf '\0'
+}
+
+function _findo_refresh_aliases {
+  emulate -L zsh
+  (( $+commands[findo] )) || return 0
+  local name value complete=0
+  local -A saved
+  while IFS= read -r -d '' name; do
+    if [[ -z $name ]]; then
+      complete=1
+      break
+    fi
+    IFS= read -r -d '' value || break
+    saved[$name]=$value
+  done < <(command findo _aliases)
+  (( complete )) || return 1
+
+  for name in "${(@k)_findo_managed_aliases}"; do
+    if (( ${+aliases[$name]} )) && [[ ${aliases[$name]} == ${_findo_managed_aliases[$name]} ]]; then
+      if (( ! ${+saved[$name]} )) || [[ ${saved[$name]} != ${aliases[$name]} ]]; then
+        builtin unalias -- "$name"
+      else
+        continue
+      fi
+    fi
+    unset "_findo_managed_aliases[$name]"
+  done
+  for name in "${(@k)saved}"; do
+    if [[ $name != findo ]] && (( ! ${+aliases[$name]} && ! ${+galiases[$name]} )); then
+      builtin alias -- "$name=${saved[$name]}" && _findo_managed_aliases[$name]=${saved[$name]}
+    fi
+  done
+  return 0
+}
+
+function _findo_pick {
+  emulate -L zsh
+  local selected
+  if [[ $1 == run ]]; then
+    # Capture partials on fd 3 while normal command output goes to stdout.
+    {
+      selected=$(FINDO_PARTIAL_PROMPT=1 command findo "$@" 3>&1 >&4 && builtin print -rn -- .) || return
+    } 4>&1
+  else
+    selected=$(FINDO_ZSH_PICK=1 command findo "$@" && builtin print -rn -- .) || return
+  fi
+  reply_is_snippet=0
+  REPLY=
+  if [[ $selected != . ]]; then
+    REPLY=${selected%$'\n.'}
+    if [[ $REPLY == $'\0'* ]]; then
+      reply_is_snippet=1
+      REPLY=${REPLY#$'\0'}
+    fi
+  fi
+}
+
+function _findo_review_from_start {
+  (( reply_is_snippet )) && { [[ $REPLY == *$'\n'* ]] || (( COLUMNS > 0 && ${#REPLY} >= COLUMNS )); }
+}
+
+function _findo_review_buffer_at_start {
+  if [[ -n ${_findo_review_buffer-} ]]; then
+    if [[ $BUFFER == "$_findo_review_buffer" ]]; then
+      CURSOR=0
+    fi
+    unset _findo_review_buffer
+  fi
+}
+
+function findo {
+  emulate -L zsh
+  local arg REPLY previous
+  local -i reply_is_snippet
+  if [[ $1 == run && -o interactive && -t 0 && -t 1 ]]; then
+    _findo_pick "$@" || return
+    if [[ -n $REPLY ]]; then
+      builtin print -rz -- "$REPLY"
+    fi
+    return 0
+  fi
+  if [[ ( $1 == search || $1 == ui ) && -t 1 ]]; then
+    for arg in "$@"; do
+      case $arg in
+        --) break ;;
+        --print|--print=*|--help|-h) command findo "$@"; return ;;
+      esac
+    done
+    local pick_status=0
+    _findo_pick "$@" || pick_status=$?
+    if [[ $1 == ui ]]; then
+      _findo_refresh_aliases
+    fi
+    (( pick_status == 0 )) || return $pick_status
+    if [[ -n $REPLY ]]; then
+      if _findo_review_from_start; then
+        typeset -g _findo_review_buffer=$REPLY
+      fi
+      builtin print -rz -- "$REPLY"
+    fi
+    return 0
+  fi
+
+  case $1 in
+    import-aliases)
+      _findo_alias_input | command findo "$@" || return
+      ;;
+    add)
+      for arg in "${@:2}"; do
+        case $arg in
+          --) break ;;
+          --last|--last=true|--last=True|--last=TRUE|--last=t|--last=T|--last=1)
+            previous=${history[$(( HISTCMD - 1 ))]}
+            break ;;
+        esac
+      done
+      FINDO_LAST_COMMAND=$previous command findo "$@" || return
+      ;;
+    edit|rm)
+      command findo "$@" || return
+      ;;
+    *)
+      command findo "$@"
+      return
+      ;;
+  esac
+  _findo_refresh_aliases
+}
+
+function _findo_zle_pick {
+  emulate -L zsh
+  local REPLY
+  local -i reply_is_snippet
+  zle -I
+  if _findo_pick search -- "$BUFFER" && [[ -n $REPLY ]]; then
+    BUFFER=$REPLY
+    if _findo_review_from_start; then
+      CURSOR=0
+    else
+      CURSOR=${#BUFFER}
+    fi
+  fi
+  zle reset-prompt
+}
+
+if [[ -o interactive ]]; then
+  zle -N findo-pick _findo_zle_pick
+  autoload -Uz add-zle-hook-widget
+  zle -N _findo_review_buffer_at_start
+  add-zle-hook-widget line-init _findo_review_buffer_at_start
+  _findo_refresh_aliases
+fi
