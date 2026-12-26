@@ -18,11 +18,13 @@ func TestHistorySavesExactSelection(t *testing.T) {
 	t.Setenv("FINDO_HISTORY_INPUT", "1")
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	selected := "printf '%s\\n' 'two words'\n\tprintf '%s' 'done'  "
+	var output bytes.Buffer
 	run := func(flags ...string) error {
+		output.Reset()
 		root := New()
 		root.SetArgs(append([]string{"history"}, flags...))
 		root.SetIn(strings.NewReader("echo newer\x00" + selected + "\x00"))
-		root.SetOut(&bytes.Buffer{})
+		root.SetOut(&output)
 		root.SetErr(&bytes.Buffer{})
 		return root.Execute()
 	}
@@ -36,9 +38,20 @@ func TestHistorySavesExactSelection(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatalf("cancel should not write the library: %v", err)
 	}
-	if err := os.WriteFile(fzf, []byte("#!/bin/sh\nsed -n '2p'\n"), 0700); err != nil {
+	if err := os.WriteFile(fzf, []byte("#!/bin/sh\nprintf '%s\\n' \"$FINDO_TEST_HISTORY_KEY\"\nsed -n '2p'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("FINDO_TEST_HISTORY_KEY", "")
+	if err := run("-n", "selected", "-d", "Short description", "-t", "demo"); err != nil {
+		t.Fatal(err)
+	}
+	if got := output.String(); got != selected+"\n" {
+		t.Fatalf("recall output = %q, want original command", got)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("recall should not write the library: %v", err)
+	}
+	t.Setenv("FINDO_TEST_HISTORY_KEY", "ctrl-s")
 	if err := run("-n", "selected", "-d", "Short description", "-t", "demo"); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +123,7 @@ exit 130
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, option := range []string{"--border=rounded", "--layout=default", "--header=Command history", "--info-command=", "$FZF_POS"} {
+		for _, option := range []string{"--border=rounded", "--layout=default", "--header=Command history", "--expect=ctrl-s", "--info-command=", "$FZF_POS"} {
 			if !strings.Contains(string(args), option) {
 				t.Errorf("size %q missing layout option %q", test.size, option)
 			}

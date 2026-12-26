@@ -70,7 +70,8 @@ In the Workbench, press **/** to search, **t** to filter by tag, **n** to add, o
 | What you want to do | Start here |
 | --- | --- |
 | Save the command you just ran | `findo add -l` in integrated zsh |
-| Pick an older command and save it with tags | `findo history -t git,review` |
+| Bring an older command back to the shell prompt | `findo history`, then **Enter** |
+| Save an older command with tags | `findo history -t git,review`, then **Ctrl+S** |
 | Find a saved entry and put it on your prompt | `findo search repo-status` |
 | Inspect aliases already defined in zsh | `findo aliases` or **a** in the Workbench |
 | Back up every entry | `findo backup all` |

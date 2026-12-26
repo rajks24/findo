@@ -34,7 +34,7 @@ findo add --last --name repo-status --desc 'Check changed files' --tags git,revi
 
 Name, description, and tags can be added later in the Workbench.
 
-### Pick any recorded command
+### Recall or save any recorded command
 
 ```zsh
 findo history
@@ -43,9 +43,17 @@ findo history 'git status' --name repo-status --description 'Check changed files
 findo history 'git diff' --confirm
 ```
 
-Type to narrow the fzf list, move with **↑/↓**, and press **Enter** to save the selected command. **Esc** cancels. The picker uses the history available to your current zsh session, including entries it loaded from your history file. It saves the selected text, including multiple lines, as a Command entry. All metadata is optional. If you omit the name, findo chooses one. With `--confirm`, the saved entry asks for confirmation when you execute it later with `findo run`.
+Type to narrow the list and move with **↑/↓**. The picker uses the history available to your current zsh session, including entries loaded from your history file.
 
-![History picker filtered to printf, with the selected command at the bottom and a position of 1 out of 3 matches](images/history.png)
+| Key | Action |
+| --- | --- |
+| **Enter** | Put the selected command on your editable shell prompt. Press **Enter** again at the prompt to run it. Your findo library stays untouched |
+| **Ctrl+S** | Save the selected command to your findo library and return to an empty prompt |
+| **Esc** | Close the picker |
+
+Both actions keep multiline commands intact. The optional name, description, tags, and `--confirm` apply when saving. If you omit the name, findo chooses one. With `--confirm`, the saved entry asks for confirmation when you execute it later with `findo run`.
+
+![History picker with the newest command selected at the bottom and the Enter, Ctrl+S, and Esc shortcuts below the search field](images/history.png)
 
 The history picker opens with the newest command selected at the bottom of the list. Press **↑** for older commands or **↓** to return toward newer ones. The counter shows the selection’s position among the current search results. Older fzf versions show a position next to each command. The picker uses half the terminal height by default. Set another size with `findo config --history-height three-quarter` or the [History height setting](configuration.md#settings-and-sorting).
 
@@ -59,6 +67,8 @@ fstatus
 ```
 
 `findo aliases` shows the aliases currently defined by zsh alongside the aliases saved in findo. In the Workbench, press **a** to open the searchable shell alias browser. The **Aliases** tab shows saved entries and indicates when an existing zsh definition takes precedence.
+
+In the shell alias browser, use **↑/↓** to select an alias and press **Enter** to put its name on your zsh prompt. Add arguments if needed, then press **Enter** at the prompt to run it. For a name containing spaces or shell syntax, findo sends the expansion instead.
 
 ![The Workbench shell aliases browser showing the selected alias, its expansion, and its zsh session source](images/shell-aliases.png)
 

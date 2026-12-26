@@ -86,10 +86,14 @@ func selectEntry(cmd *cobra.Command, entries []store.Entry, query, prompt string
 	for i, entry := range entries {
 		labels = append(labels, entrySummary(i+1, entry))
 	}
-	return selectCandidate(cmd, labels, query, prompt, filter)
+	output, err := pickCandidates(cmd, labels, query, prompt, filter)
+	if err != nil || output == "" {
+		return -1, err
+	}
+	return candidateIndex(output, len(labels))
 }
 
-func selectCandidate(cmd *cobra.Command, labels []string, query, prompt string, filter bool, options ...string) (int, error) {
+func pickCandidates(cmd *cobra.Command, labels []string, query, prompt string, filter bool, options ...string) (string, error) {
 	flags := []string{"--delimiter=\t", "--with-nth=2..", "--no-multi"}
 	flags = append(flags, options...)
 	if filter {
@@ -99,7 +103,7 @@ func selectCandidate(cmd *cobra.Command, labels []string, query, prompt string, 
 	}
 	fzf := exec.CommandContext(cmd.Context(), "fzf", flags...)
 	if errors.Is(fzf.Err, exec.ErrNotFound) {
-		return -1, errors.New("fzf is required for the picker. Install it and put it on PATH")
+		return "", errors.New("fzf is required for the picker. Install it and put it on PATH")
 	}
 	// Keep the selection protocol independent of options such as --print-query or --expect.
 	fzf.Env = pickerEnvironment()
@@ -112,14 +116,18 @@ func selectCandidate(cmd *cobra.Command, labels []string, query, prompt string, 
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && (exit.ExitCode() == 1 || exit.ExitCode() == 130) {
-			return -1, nil
+			return "", nil
 		}
-		return -1, fmt.Errorf("fzf: %w", err)
+		return "", fmt.Errorf("fzf: %w", err)
 	}
-	first, _, _ := strings.Cut(string(output), "\n")
+	return string(output), nil
+}
+
+func candidateIndex(output string, count int) (int, error) {
+	first, _, _ := strings.Cut(output, "\n")
 	index, _, _ := strings.Cut(first, "\t")
 	i, err := strconv.Atoi(index)
-	if err != nil || i < 0 || i >= len(labels) {
+	if err != nil || i < 0 || i >= count {
 		return -1, errors.New("fzf returned an invalid selection")
 	}
 	return i, nil

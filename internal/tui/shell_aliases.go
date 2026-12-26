@@ -2,12 +2,16 @@ package tui
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/rajks24/findo/internal/shell"
 	"github.com/rajks24/findo/internal/store"
 )
+
+var shellAliasWord = regexp.MustCompile(`^[\pL\pN_+./:-]+$`)
 
 func (m *model) openShellAliases() tea.Cmd {
 	m.mode, m.shellAliasIndex = shellAliasesMode, 0
@@ -43,6 +47,25 @@ func (m *model) updateShellAliases(message tea.Msg) tea.Cmd {
 			m.shellAliasQuery.Blur()
 			m.mode = browseMode
 			return nil
+		case "enter":
+			matches := m.matchingShellAliases()
+			if m.shellAliasIndex >= len(matches) {
+				return nil
+			}
+			entry := matches[m.shellAliasIndex]
+			text := entry.Name
+			// zsh expands unquoted alias words. A definition containing shell
+			// syntax can be listed as an alias but its name isn't a single word.
+			if !shellAliasWord.MatchString(text) {
+				text = shell.NormalizeLineEndings(entry.Command)
+			}
+			if text == "" {
+				m.setStatus("This alias has no command to send", true)
+				return nil
+			}
+			m.shellAliasQuery.Blur()
+			m.result = Result{Text: text}
+			return tea.Quit
 		case "up":
 			delta = -1
 		case "down":

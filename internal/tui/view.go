@@ -212,7 +212,13 @@ func (m *model) footer(width int) []string {
 		first = bar(chip("Enter", action), chip("Esc", "Cancel"))
 		second = chip("↑/↓", "Select")
 	case shellAliasesMode:
-		first = bar(chip("Esc", "Back"), chip("↑/↓", "Browse"), chip("Pg↑/↓", "Page"))
+		first = chip("Esc", "Back")
+		if len(m.shellAliases) > 0 {
+			first = bar(chip("Enter", "To prompt"), first, chip("↑/↓", "Browse"))
+			if ansi.StringWidth(first)+3+ansi.StringWidth("Pg↑/↓ Page") <= width {
+				first = bar(first, chip("Pg↑/↓", "Page"))
+			}
+		}
 	case settingsMode:
 		change := chip("←/→", "Change")
 		if m.settingsField == backupDirField {

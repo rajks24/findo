@@ -46,7 +46,7 @@ The default order is newest first by creation time. Press **s** to change it. Se
 | **Home / End** | Jump to the first or last entry when the library has focus |
 | **/** or **Ctrl+F** | Search. Press **Enter** to keep the query or **Esc** to return to the previous query |
 | **t** | Open the tag picker |
-| **a** | Browse aliases in the current zsh session when integration is loaded |
+| **a** | Browse aliases in the current zsh session. Press **Enter** on a selection to send it to the shell prompt |
 | **p** | Pin or unpin the selected entry |
 | **v / h** | Focus the detail pane or return to the library |
 | **f** | Open the selected entry in the full-screen reader |

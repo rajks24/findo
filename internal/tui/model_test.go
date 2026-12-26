@@ -192,6 +192,32 @@ func TestSnippetActionReusesValuesAndRequiresRunConfirmation(t *testing.T) {
 	}
 }
 
+func TestShellAliasBrowserSendsSelectedAliasToPrompt(t *testing.T) {
+	m := &model{shellAliases: []store.Entry{
+		{Name: "another", Command: "echo elsewhere"},
+		{Name: "sample-first", Command: "echo first"},
+		{Name: "sample-second", Command: "echo second"},
+		{Name: "unusual;name", Command: "echo fallback"},
+	}}
+	m.openShellAliases()
+	m.shellAliasQuery.SetValue("missing")
+	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	if command := m.updateShellAliases(enter); command != nil || m.result != (Result{}) {
+		t.Fatalf("no matches should leave the browser open, got %+v", m.result)
+	}
+	m.shellAliasQuery.SetValue("sample")
+	m.updateShellAliases(tea.KeyMsg{Type: tea.KeyDown})
+	if command := m.updateShellAliases(enter); command == nil || m.result != (Result{Text: "sample-second"}) {
+		t.Fatalf("expected the selected alias name for the shell prompt, got %+v", m.result)
+	}
+
+	m.openShellAliases()
+	m.shellAliasQuery.SetValue("unusual")
+	if command := m.updateShellAliases(enter); command == nil || m.result != (Result{Text: "echo fallback"}) {
+		t.Fatalf("expected the expansion for a name containing shell syntax, got %+v", m.result)
+	}
+}
+
 func TestWorkbenchReviewsBeforeSendingToPrompt(t *testing.T) {
 	for _, test := range []struct {
 		kind    string

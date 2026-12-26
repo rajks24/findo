@@ -29,9 +29,10 @@ func historyCmd() *cobra.Command {
 	entry := store.Entry{Type: "cmd"}
 	command := &cobra.Command{
 		Use:   "history [query]",
-		Short: "Pick a command from zsh history and save it",
-		Long:  "Browse recorded zsh commands from newest to oldest in fzf. Press Enter to save the selected command or Esc to cancel. Requires findo zsh integration and fzf.",
-		Args:  cobra.ArbitraryArgs,
+		Short: "Recall or save a command from zsh history",
+		Long: "Browse recorded zsh commands in fzf. Press Enter to put the selected command on your editable shell prompt, then press Enter at the prompt to run it. " +
+			"Press Ctrl+S to save it as a Command entry with any supplied metadata, or Esc to cancel. Requires findo zsh integration and fzf.",
+		Args: cobra.ArbitraryArgs,
 		Example: "  findo history\n" +
 			"  findo history -n repo-status -d 'Check changed files' -t git,review\n" +
 			"  findo history 'git status' --name repo-status --description 'Check changed files' --tags git,review",
@@ -70,12 +71,31 @@ func historyCmd() *cobra.Command {
 				}
 				labels = append(labels, label)
 			}
-			index, err := selectCandidate(cmd, labels, strings.Join(args, " "), "Search › ", false, options...)
-			if err != nil || index < 0 {
+			output, err := pickCandidates(cmd, labels, strings.Join(args, " "), "Search › ", false, options...)
+			if err != nil || output == "" {
+				return err
+			}
+			key, choice, _ := strings.Cut(output, "\n")
+			index, err := candidateIndex(choice, len(labels))
+			if err != nil {
 				return err
 			}
 			entry.Command = history[index]
-			return saveEntry(cmd, entry)
+			switch key {
+			case "ctrl-s":
+				return saveEntry(cmd, entry)
+			case "", "enter":
+				destination := cmd.OutOrStdout()
+				if os.Getenv("FINDO_HISTORY_PROMPT") == "1" {
+					prompt := os.NewFile(3, "findo history prompt")
+					defer prompt.Close()
+					destination = prompt
+				}
+				_, err := fmt.Fprintln(destination, entry.Command)
+				return err
+			default:
+				return errors.New("fzf returned an invalid history action")
+			}
 		},
 	}
 	addMetadataFlags(command, &entry, "unique entry name")
@@ -98,7 +118,8 @@ func historyPickerOptions(size string) []string {
 		"--layout=default",
 		"--info=inline",
 		"--header-first",
-		"--header=Command history  ·  ↑ Older  ↓ Newer  ·  Enter Save  ·  Esc Cancel",
+		"--header=Command history  ·  ↑ Older  ↓ Newer  ·  Enter To prompt  ·  Ctrl+S Save  ·  Esc Cancel",
+		"--expect=ctrl-s",
 		"--pointer=▌",
 		"--color=border:66,header:74,prompt:75:bold,pointer:215,info:245",
 	}

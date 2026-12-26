@@ -65,6 +65,11 @@ function _findo_pick {
     {
       selected=$(FINDO_PARTIAL_PROMPT=1 command findo "$@" 3>&1 >&4 && builtin print -rn -- .) || return
     } 4>&1
+  elif [[ $1 == history ]]; then
+    # Keep the save confirmation and help on stdout, separate from prompt text.
+    {
+      selected=$(_findo_history_input | FINDO_HISTORY_INPUT=1 FINDO_HISTORY_PROMPT=1 command findo "$@" 3>&1 >&4 && builtin print -rn -- .) || return
+    } 4>&1
   elif [[ $1 == ui ]]; then
     selected=$(FINDO_ZSH_PICK=1 FINDO_ALIAS_SNAPSHOT=1 command findo "$@" 3< <(_findo_alias_input) && builtin print -rn -- .) || return
   else
@@ -105,7 +110,7 @@ function findo {
     fi
     return 0
   fi
-  if [[ ( $1 == search || $1 == ui ) && -t 1 ]]; then
+  if [[ ( $1 == search || $1 == ui || ( $1 == history && -o interactive && -t 0 ) ) && -t 1 ]]; then
     for arg in "$@"; do
       case $arg in
         --) break ;;
@@ -119,7 +124,7 @@ function findo {
     fi
     (( pick_status == 0 )) || return $pick_status
     if [[ -n $REPLY ]]; then
-      if _findo_review_from_start; then
+      if [[ $1 == history ]] || _findo_review_from_start; then
         typeset -g _findo_review_buffer=$REPLY
       fi
       builtin print -rz -- "$REPLY"

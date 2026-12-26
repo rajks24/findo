@@ -12,7 +12,7 @@ Run `findo` or `findo -h` to see the command list. Every public command supports
 | `findo --print [query]` | Print the first fuzzy match using the same behavior as `findo search --print` |
 | `findo add '<content>'` | Save one entry. Use `--type`, `--name`, `--desc`, `--tags`, or `--confirm` to set fields |
 | `findo add -l --name <name>` | Save the previous recorded zsh history command. `--last` is the long form |
-| `findo history [query]` | Browse recorded zsh commands in fzf and save the selection as a Command entry |
+| `findo history [query]` | Browse recorded zsh commands in fzf. **Enter** recalls the selection at your prompt and **Ctrl+S** saves it as a Command entry |
 | `findo list` | List entries. Filter with `--type` or `--tag`, and override the order with `--sort` |
 | `findo search [query]` | Open the fzf picker. Use `--print` for the first match without opening the picker |
 | `findo ui [query]` | Open the full-screen Workbench |
