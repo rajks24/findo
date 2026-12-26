@@ -46,7 +46,7 @@ The default order is newest first by creation time. Press **s** to change it. Se
 | **Home / End** | Jump to the first or last entry when the library has focus |
 | **/** or **Ctrl+F** | Search. Press **Enter** to keep the query or **Esc** to return to the previous query |
 | **t** | Open the tag picker |
-| **a** | Browse aliases in the current zsh session. Press **Enter** on a selection to send it to the shell prompt |
+| **a** | Browse aliases in the current zsh session. Press **Enter** to send a selection to the prompt or **Ctrl+S** to [edit it as an override](shell-setup.md#override-an-existing-alias) |
 | **p** | Pin or unpin the selected entry |
 | **v / h** | Focus the detail pane or return to the library |
 | **f** | Open the selected entry in the full-screen reader |
@@ -104,7 +104,8 @@ The editor preserves tabs, line endings, blank lines, and trailing spaces in sto
 
 | Action | Result |
 | --- | --- |
-| **Enter** on a command, partial, snippet, or alias | Opens a review screen by default. Send with **Enter** when **Confirm run** is off or **y** when it’s on. **Esc** cancels |
+| **Enter** on a saved command, partial, snippet, or alias | Opens a review screen by default. Send with **Enter** when **Confirm run** is off or **y** when it’s on. **Esc** cancels |
+| **Enter** in the **Shell aliases** browser | Puts the highlighted live alias on your zsh prompt. Use **Ctrl+S** there to open the override editor |
 | **Enter** on a note | Focuses or unfocuses the note detail pane. Use **f** for a full-screen view |
 | **r** on a command, snippet, or alias | Always opens a run confirmation. Press **y** to execute or **Esc** to return |
 | `findo run` on a command, snippet, or alias | Uses the stored Confirm run setting. With **On**, it asks before executing. With **Off**, it runs directly unless you pass `--confirm` |

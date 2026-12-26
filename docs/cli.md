@@ -31,7 +31,7 @@ Run `findo` or `findo -h` to see the command list. Every public command supports
 | `findo restore <file>` | Validate and restore entries. Accepts `--type`, `--dry-run`, and `--replace` |
 | `findo init zsh` | Print the script that enables zsh prompt integration |
 | `findo import-aliases` | Import regular aliases from the current integrated zsh session |
-| `findo aliases` | Show saved aliases and live aliases defined outside findo, with their source |
+| `findo aliases` | Show saved and live zsh aliases with their sources. An override and its original are shown together when both exist in the current zsh session |
 | `findo completion <shell>` | Generate completions for zsh, Bash, fish, or PowerShell |
 
 ## Command options
@@ -89,7 +89,7 @@ Pass content as one argument. Use the Workbench to paste and edit long text, or 
 | `tags` | Array of text tags. In `add`, pass a comma-separated list with `-t` or `--tags` |
 | `confirm` | The per-entry **Confirm run** flag for commands, snippets, and aliases. It controls CLI run confirmation and the Workbench’s send key during prompt review |
 | `pinned` | Boolean used by the Workbench’s Pinned tab. Toggle it with **p** |
-| `alias_origin` | Set to `zsh` for newly imported aliases. findo preserves it in backups |
+| `alias_origin` | `zsh` for an imported alias or `zsh-override` for a saved override. findo preserves it in backups |
 | `created_at`, `modified_at` | Dates findo maintains when you add, import, or change entries. Legacy entries can lack dates |
 
 `findo show` uses the local UTC offset in the TOML timestamps. The Workbench shows local time with a zone abbreviation and labels legacy entries with no creation date **Added unknown**.

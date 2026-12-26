@@ -66,21 +66,53 @@ alias fstatus
 fstatus
 ```
 
-`findo aliases` shows the aliases currently defined by zsh alongside the aliases saved in findo. In the Workbench, press **a** to open the searchable shell alias browser. The **Aliases** tab shows saved entries and indicates when an existing zsh definition takes precedence.
+`findo aliases` shows the aliases currently defined by zsh alongside the aliases saved in findo. In the Workbench, press **a** to open the searchable shell alias browser. The **Aliases** tab shows the saved entries and their source.
 
 In the shell alias browser, use **↑/↓** to select an alias and press **Enter** to put its name on your zsh prompt. Add arguments if needed, then press **Enter** at the prompt to run it. For a name containing spaces or shell syntax, findo sends the expansion instead.
 
-![The Workbench shell aliases browser showing the selected alias, its expansion, and its zsh session source](images/shell-aliases.png)
+![Shell alias browser showing the original expansion with the Enter To prompt and Ctrl+S Override shortcuts](images/shell-aliases.png)
 
 | Source | What it means |
 | --- | --- |
 | zsh session | A live definition from the current shell. The snapshot includes its name and expansion. The original definition file is unavailable |
 | findo library | A saved alias created in findo or an older entry without a recorded import source |
 | Imported from zsh | A saved copy created by `findo import-aliases` |
+| Override of zsh alias | An editable copy saved from the shell alias browser. The same alias name uses the findo expansion |
 
 Browse existing aliases directly with `findo aliases`. Run `findo import-aliases` when you want a saved copy for backup or reuse. Repeating the import skips matching entries and reports name conflicts.
 
-After the one-time zsh setup, `findo add`, `findo edit`, `findo rm`, and `findo restore` refresh saved aliases in the current shell. For Workbench changes, press **q** to return to the prompt and pick up additions, edits, and removals. A definition already present in zsh keeps precedence, and deleting a findo entry leaves external definitions in place.
+### Override an existing alias
+
+After installing an update, reopen zsh or reload the integration in your current session.
+
+```zsh
+eval "$(command findo init zsh)"
+```
+
+Try the workflow with an alias defined in your current shell.
+
+```zsh
+alias fdemo='print original'
+findo ui
+```
+
+1. Press **a**, type `fdemo` to find the alias, and press **Ctrl+S** to open the override editor. If the library already has an alias with that name, the editor opens the saved copy.
+2. Keep the name `fdemo`, change **Content** to `print customized`, and press **Ctrl+S** again to save.
+3. Press **q** to return to zsh. Run `fdemo` to see `customized`. To make another change, select it in the **Aliases** tab and press **e**.
+4. To restore the original, select the saved override in **Aliases**, press **d** and **y**, then quit. You can also run `findo rm fdemo` directly in integrated zsh. Run `fdemo` again to see `original`.
+
+```mermaid
+flowchart LR
+  A["Original alias in zsh"] --> B["Open with Ctrl+S"]
+  B --> C["Edit and save the findo copy"]
+  C --> D["Exit Workbench and use the override"]
+  D --> E["Remove the saved copy"]
+  E --> F["Original alias is active again"]
+```
+
+The shell alias browser keeps showing the original expansion and marks names with a saved override using `*`. Run `findo aliases` to see both definitions together, or `alias fdemo` to check which definition is active in zsh.
+
+The override is stored in the findo library. zsh startup files and plugin definitions stay intact. Regular saved aliases and bulk imports give an existing zsh definition precedence. After setup, `findo add`, `findo edit`, `findo rm`, and `findo restore` refresh aliases in the current shell. Workbench changes take effect when you leave the Workbench.
 
 Alias content is shell syntax. To create an alias that prints a message, save a command that prints it.
 

@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"bytes"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -57,5 +59,48 @@ func TestImportAliasesIsIdempotent(t *testing.T) {
 		if !library.Entries[i].Equal(entry) {
 			t.Errorf("entry %d = %#v, want %#v", i, library.Entries[i], entry)
 		}
+	}
+}
+
+func TestZshAliasOverrideRestoresExternalDefinition(t *testing.T) {
+	zsh, err := exec.LookPath("zsh")
+	if err != nil {
+		t.Skip("zsh is unavailable")
+	}
+	dir := t.TempDir()
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("FINDO_TEST_ALIAS_DIR", dir)
+	for name, content := range map[string]string{
+		"init.zsh": zshIntegration,
+		"findo":    "#!/bin/sh\ncat \"$FINDO_TEST_ALIAS_DIR/$FINDO_TEST_SNAPSHOT\"\n",
+		"original": "demo\x00print saved\x00\x00\x00",
+		"override": "demo\x00print override\x00zsh-override\x00\x00",
+		"edited":   "demo\x00print edited\x00zsh-override\x00\x00",
+		"empty":    "\x00",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	command := exec.Command(zsh, "-fc", `
+source "$FINDO_TEST_ALIAS_DIR/init.zsh" || exit 1
+unalias run-help which-command
+alias 'demo=print external'
+export FINDO_TEST_SNAPSHOT=original
+_findo_refresh_aliases && [[ ${aliases[demo]} == 'print external' ]] || exit 2
+FINDO_TEST_SNAPSHOT=override
+_findo_refresh_aliases && [[ ${aliases[demo]} == 'print override' ]] || exit 3
+_findo_alias_input
+FINDO_TEST_SNAPSHOT=edited
+_findo_refresh_aliases && [[ ${aliases[demo]} == 'print edited' ]] || exit 4
+FINDO_TEST_SNAPSHOT=empty
+_findo_refresh_aliases && [[ ${aliases[demo]} == 'print external' ]] || exit 5
+`)
+	output, err := command.Output()
+	if err != nil {
+		t.Fatalf("zsh alias lifecycle: %v", err)
+	}
+	if string(output) != "demo\x00print external\x00\x00" {
+		t.Fatalf("expected original shell definition in the alias browser, got %q", output)
 	}
 }

@@ -47,12 +47,27 @@ func (m *model) updateShellAliases(message tea.Msg) tea.Cmd {
 			m.shellAliasQuery.Blur()
 			m.mode = browseMode
 			return nil
-		case "enter":
+		case "enter", "ctrl+s":
 			matches := m.matchingShellAliases()
 			if m.shellAliasIndex >= len(matches) {
 				return nil
 			}
 			entry := matches[m.shellAliasIndex]
+			if key.String() == "ctrl+s" {
+				var saved *store.Entry
+				if index := m.library.Index(entry.Name); index >= 0 {
+					saved = &m.library.Entries[index]
+					if saved.Type != "alias" {
+						m.setStatus("The library already uses "+entry.Name+" for another entry type", true)
+						return nil
+					}
+					entry = *saved
+				}
+				m.shellAliasQuery.Blur()
+				m.openEntryEditor(saved, &entry)
+				m.form.override = entry.Name
+				return m.focusEditor(bodyField)
+			}
 			text := entry.Name
 			// zsh expands unquoted alias words. A definition containing shell
 			// syntax can be listed as an alias but its name isn't a single word.
@@ -100,7 +115,7 @@ func (m *model) shellAliasesView(width, height int) []string {
 	matches := m.matchingShellAliases()
 	lines := []string{
 		ends(title, m.tone(muted, fmt.Sprintf("%d shown", len(matches))), width),
-		m.tone(muted, "Current zsh session · definition file unavailable"),
+		m.tone(muted, "Current zsh session · * has a findo override"),
 		m.shellAliasQuery.View(),
 		m.tone(rule, strings.Repeat("─", width)),
 	}
@@ -112,7 +127,11 @@ func (m *model) shellAliasesView(width, height int) []string {
 	nameWidth := min(22, width/3)
 	for i := start; i < min(len(matches), start+rows); i++ {
 		entry := matches[i]
-		label := pad(oneLine(entry.Name), nameWidth) + "  " + oneLine(entry.Command)
+		name := oneLine(entry.Name)
+		if index := m.library.Index(entry.Name); index >= 0 && m.library.Entries[index].AliasOrigin == store.AliasOverrideFromZsh {
+			name += " *"
+		}
+		label := pad(name, nameWidth) + "  " + oneLine(entry.Command)
 		if i == m.shellAliasIndex {
 			label = m.block(ink, selected, pad(label, width))
 		}

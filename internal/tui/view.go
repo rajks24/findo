@@ -214,9 +214,12 @@ func (m *model) footer(width int) []string {
 	case shellAliasesMode:
 		first = chip("Esc", "Back")
 		if len(m.shellAliases) > 0 {
-			first = bar(chip("Enter", "To prompt"), first, chip("↑/↓", "Browse"))
-			if ansi.StringWidth(first)+3+ansi.StringWidth("Pg↑/↓ Page") <= width {
-				first = bar(first, chip("Pg↑/↓", "Page"))
+			first = bar(chip("Enter", "To prompt"), chip("Ctrl+S", "Override"), first)
+			navigation := bar(chip("↑/↓", "Browse"), chip("Pg↑/↓", "Page"))
+			if ansi.StringWidth(first)+3+ansi.StringWidth(navigation) <= width {
+				first = bar(first, navigation)
+			} else {
+				second = navigation
 			}
 		}
 	case settingsMode:
@@ -544,10 +547,12 @@ func (m *model) detailMetadata(entry store.Entry, width, maxRows int) []string {
 	}
 	if entry.Type == "alias" {
 		source := entry.AliasSourceLabel()
-		for _, live := range m.shellAliases {
-			if live.Name == entry.Name {
-				source += " · zsh takes precedence"
-				break
+		if entry.AliasOrigin != store.AliasOverrideFromZsh {
+			for _, live := range m.shellAliases {
+				if live.Name == entry.Name {
+					source += " · zsh takes precedence"
+					break
+				}
 			}
 		}
 		fields = append(fields, m.bold(muted, "Source")+m.tone(muted, "  "+source))
@@ -707,6 +712,9 @@ func (m *model) editorView(width int) []string {
 	title := "New entry"
 	if m.form.original != nil {
 		title = "Edit entry · " + oneLine(m.form.original.Name)
+	}
+	if m.form.override != "" {
+		title = "Override zsh alias · " + oneLine(m.form.override)
 	}
 	label := func(field int, text string) string {
 		if m.form.focus == field {

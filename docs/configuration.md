@@ -121,6 +121,8 @@ flowchart LR
 
 Preview with `--dry-run` first. Restore validates the file and saves changes as one library update. It preserves stored content and recorded timestamps. Use **R** to reload an already-open Workbench. If you run restore through the zsh integration, it also refreshes saved aliases in that shell.
 
+Alias backups preserve the saved expansion and whether it is an [override](shell-setup.md#override-an-existing-alias). The original definition comes from the destination zsh session. To preview restoring just the saved aliases, run `findo restore ./library-backup.toml --type alias --dry-run`.
+
 ## Edit a backup or move to another machine
 
 To append an entry, keep the backup header and add a new `[[entries]]` block. The `type` must be listed in the backup’s `types` field. Use a unique name. For an empty backup, remove `entries = []` before adding the first block. Hand-added entries can omit timestamps.

@@ -28,6 +28,7 @@ const editorLabelWidth = 15
 
 type editor struct {
 	original   *store.Entry
+	override   string
 	fields     [3]textinput.Model
 	initial    [3]string
 	body       contentEditor
@@ -50,6 +51,10 @@ func (form *editor) headerRows() int {
 }
 
 func (m *model) openEditor(original *store.Entry) tea.Cmd {
+	return m.openEntryEditor(original, original)
+}
+
+func (m *model) openEntryEditor(original, initial *store.Entry) tea.Cmd {
 	m.form = editor{original: original, body: newContentEditor("")}
 	// Bubbles reverses the character under a visible cursor. Suppress that
 	// formatting so a steady bar can be drawn before the original character.
@@ -66,13 +71,13 @@ func (m *model) openEditor(original *store.Entry) tea.Cmd {
 		m.form.fields[i].Prompt = ""
 	}
 	kind := categories[m.category].kind
-	if original != nil {
-		kind = original.Type
-		m.form.fields[0].SetValue(original.Name)
-		m.form.fields[1].SetValue(original.Desc)
-		m.form.fields[2].SetValue(strings.Join(original.Tags, ", "))
-		m.form.body = newContentEditor(original.Command)
-		m.form.confirm = original.Confirm
+	if initial != nil {
+		kind = initial.Type
+		m.form.fields[0].SetValue(initial.Name)
+		m.form.fields[1].SetValue(initial.Desc)
+		m.form.fields[2].SetValue(strings.Join(initial.Tags, ", "))
+		m.form.body = newContentEditor(initial.Command)
+		m.form.confirm = initial.Confirm
 		for i, input := range m.form.fields {
 			m.form.initial[i] = input.Value()
 		}
@@ -139,6 +144,10 @@ func (m *model) updateEditor(message tea.Msg) tea.Cmd {
 				return m.openTags(true)
 			}
 		case "esc":
+			if m.form.override != "" {
+				m.mode = shellAliasesMode
+				return m.shellAliasQuery.Focus()
+			}
 			m.mode = browseMode
 			m.setStatus("Edit canceled", false)
 			return nil
@@ -256,6 +265,15 @@ func (m *model) saveEditor() tea.Cmd {
 		}
 		if m.form.fields[2].Value() == m.form.initial[2] {
 			entry.Tags = original.Tags
+		}
+	}
+	if m.form.override != "" && entry.Type == "alias" {
+		if m.form.fields[0].Value() == m.form.initial[0] {
+			entry.Name = m.form.override
+		}
+		entry.AliasOrigin = store.AliasImportedFromZsh
+		if entry.Name == m.form.override {
+			entry.AliasOrigin = store.AliasOverrideFromZsh
 		}
 	}
 	if err := m.mutate(m.form.original, &entry); err != nil {

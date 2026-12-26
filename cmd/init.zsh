@@ -1,15 +1,19 @@
 # Load this integration after your own alias definitions.
 \builtin zmodload zsh/parameter
 \builtin typeset -gA _findo_managed_aliases
+\builtin typeset -gA _findo_original_aliases
 
 function _findo_alias_input {
   emulate -L zsh
   local name
   for name in "${(@ok)aliases}"; do
     if (( ${+_findo_managed_aliases[$name]} )) && [[ ${aliases[$name]} == ${_findo_managed_aliases[$name]} ]]; then
-      continue
+      if (( ${+_findo_original_aliases[$name]} )); then
+        builtin printf '%s\0%s\0' "$name" "${_findo_original_aliases[$name]}"
+      fi
+    else
+      builtin printf '%s\0%s\0' "$name" "${aliases[$name]}"
     fi
-    builtin printf '%s\0%s\0' "$name" "${aliases[$name]}"
   done
   builtin printf '\0'
 }
@@ -27,32 +31,42 @@ function _findo_history_input {
 function _findo_refresh_aliases {
   emulate -L zsh
   (( $+commands[findo] )) || return 0
-  local name value complete=0
-  local -A saved
+  local name value origin complete=0
+  local -A saved origins
   while IFS= read -r -d '' name; do
     if [[ -z $name ]]; then
       complete=1
       break
     fi
     IFS= read -r -d '' value || break
+    IFS= read -r -d '' origin || break
     saved[$name]=$value
-  done < <(command findo _aliases)
+    origins[$name]=$origin
+  done < <(command findo _aliases --with-origin)
   (( complete )) || return 1
 
   for name in "${(@k)_findo_managed_aliases}"; do
     if (( ${+aliases[$name]} )) && [[ ${aliases[$name]} == ${_findo_managed_aliases[$name]} ]]; then
-      if (( ! ${+saved[$name]} )) || [[ ${saved[$name]} != ${aliases[$name]} ]]; then
-        builtin unalias -- "$name"
+      if (( ${+_findo_original_aliases[$name]} )); then
+        builtin alias -- "$name=${_findo_original_aliases[$name]}"
       else
-        continue
+        builtin unalias -- "$name"
       fi
     fi
-    unset "_findo_managed_aliases[$name]"
   done
+  _findo_managed_aliases=()
+  _findo_original_aliases=()
   for name in "${(@k)saved}"; do
-    if [[ $name != findo ]] && (( ! ${+aliases[$name]} && ! ${+galiases[$name]} )); then
-      builtin alias -- "$name=${saved[$name]}" && _findo_managed_aliases[$name]=${saved[$name]}
+    if [[ $name == findo ]] || (( ${+galiases[$name]} )); then
+      continue
     fi
+    if (( ${+aliases[$name]} )); then
+      if [[ ${origins[$name]} != zsh-override ]]; then
+        continue
+      fi
+      _findo_original_aliases[$name]=${aliases[$name]}
+    fi
+    builtin alias -- "$name=${saved[$name]}" && _findo_managed_aliases[$name]=${saved[$name]}
   done
   return 0
 }

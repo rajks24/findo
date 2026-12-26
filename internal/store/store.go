@@ -47,8 +47,11 @@ func (library *Library) Add(entry Entry) {
 
 func (library *Library) Replace(index int, entry Entry) bool {
 	previous := library.Entries[index]
-	if entry.Type == "alias" {
+	if entry.Type == "alias" && entry.AliasOrigin == "" {
 		entry.AliasOrigin = previous.AliasOrigin
+	}
+	if entry.AliasOrigin == AliasOverrideFromZsh && entry.Name != previous.Name {
+		entry.AliasOrigin = AliasImportedFromZsh
 	}
 	entry.CreatedAt, entry.ModifiedAt = previous.CreatedAt, previous.ModifiedAt
 	if entry.Equal(previous) {
@@ -94,10 +97,16 @@ func RunnableType(kind string) bool {
 	return kind == "cmd" || kind == "snippet" || kind == "alias"
 }
 
-const AliasImportedFromZsh = "zsh"
+const (
+	AliasImportedFromZsh = "zsh"
+	AliasOverrideFromZsh = "zsh-override"
+)
 
 func (entry Entry) AliasSourceLabel() string {
-	if entry.AliasOrigin == AliasImportedFromZsh {
+	switch entry.AliasOrigin {
+	case AliasOverrideFromZsh:
+		return "Override of zsh alias"
+	case AliasImportedFromZsh:
 		return "Imported from zsh"
 	}
 	return "findo library"
@@ -110,7 +119,7 @@ func (entry Entry) validate() error {
 	if !ValidType(entry.Type) {
 		return fmt.Errorf("entry %q has invalid type %q (use %s)", entry.Name, entry.Type, strings.Join(EntryTypes(), ", "))
 	}
-	if entry.AliasOrigin != "" && (entry.Type != "alias" || entry.AliasOrigin != AliasImportedFromZsh) {
+	if entry.AliasOrigin != "" && (entry.Type != "alias" || (entry.AliasOrigin != AliasImportedFromZsh && entry.AliasOrigin != AliasOverrideFromZsh)) {
 		return fmt.Errorf("entry %q has invalid alias_origin %q", entry.Name, entry.AliasOrigin)
 	}
 	if !utf8.ValidString(entry.Command) || strings.ContainsRune(entry.Command, 0) {

@@ -40,7 +40,8 @@ func initCmd() *cobra.Command {
 }
 
 func exportAliasesCmd() *cobra.Command {
-	return &cobra.Command{
+	var withOrigin bool
+	command := &cobra.Command{
 		Use: "_aliases", Hidden: true, Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			library, err := readLibrary()
@@ -53,6 +54,11 @@ func exportAliasesCmd() *cobra.Command {
 					if _, err := fmt.Fprintf(output, "%s\x00%s\x00", entry.Name, shell.NormalizeLineEndings(entry.Command)); err != nil {
 						return err
 					}
+					if withOrigin {
+						if _, err := output.WriteString(entry.AliasOrigin + "\x00"); err != nil {
+							return err
+						}
+					}
 				}
 			}
 			// An empty name marks a complete snapshot for the shell.
@@ -62,6 +68,8 @@ func exportAliasesCmd() *cobra.Command {
 			return output.Flush()
 		},
 	}
+	command.Flags().BoolVar(&withOrigin, "with-origin", false, "include saved alias origins")
+	return command
 }
 
 func importAliasesCmd() *cobra.Command {

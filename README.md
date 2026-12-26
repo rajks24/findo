@@ -73,7 +73,8 @@ In the Workbench, press **/** to search, **t** to filter by tag, **n** to add, o
 | Bring an older command back to the shell prompt | `findo history`, then **Enter** |
 | Save an older command with tags | `findo history -t git,review`, then **Ctrl+S** |
 | Find a saved entry and put it on your prompt | `findo search repo-status` |
-| Inspect aliases already defined in zsh | `findo aliases` or **a** in the Workbench |
+| Browse and run an existing zsh alias | In `findo ui`, press **a**, select an alias, and press **Enter** to bring it to your prompt |
+| Edit or override an existing zsh alias | In the shell alias browser, press **Ctrl+S** to open an editable copy. Save and quit to activate it. [Alias override walkthrough](docs/shell-setup.md#override-an-existing-alias) |
 | Back up every entry | `findo backup all` |
 | Back up selected types | `findo backup type cmd snippet` |
 
@@ -94,7 +95,7 @@ An absolute `XDG_CONFIG_HOME` changes the default configuration directory. Use `
 | [Workbench guide](docs/workbench.md) | Entry types, tabs, tags, the reader, editing, and keyboard shortcuts |
 | [CLI reference](docs/cli.md) | Every public command and option, with examples for saving, searching, running, and managing entries |
 | [Configuration and backups](docs/configuration.md) | Paths, preferences, sorting, scoped restore, and migration |
-| [Shell setup](docs/shell-setup.md) | History capture, zsh alias ownership, completions, and platform troubleshooting |
+| [Shell setup](docs/shell-setup.md) | History capture, browsing and overriding zsh aliases, restoring original aliases, and shell completions |
 
 Run `go test ./...` to check the project.
 
