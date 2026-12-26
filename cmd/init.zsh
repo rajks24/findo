@@ -6,9 +6,22 @@ function _findo_alias_input {
   emulate -L zsh
   local name
   for name in "${(@ok)aliases}"; do
+    if (( ${+_findo_managed_aliases[$name]} )) && [[ ${aliases[$name]} == ${_findo_managed_aliases[$name]} ]]; then
+      continue
+    fi
     builtin printf '%s\0%s\0' "$name" "${aliases[$name]}"
   done
   builtin printf '\0'
+}
+
+function _findo_history_input {
+  emulate -L zsh
+  local event
+  for event in "${(@Onk)history}"; do
+    if (( event < HISTCMD )); then
+      builtin printf '%s\0' "${history[$event]}"
+    fi
+  done
 }
 
 function _findo_refresh_aliases {
@@ -52,6 +65,8 @@ function _findo_pick {
     {
       selected=$(FINDO_PARTIAL_PROMPT=1 command findo "$@" 3>&1 >&4 && builtin print -rn -- .) || return
     } 4>&1
+  elif [[ $1 == ui ]]; then
+    selected=$(FINDO_ZSH_PICK=1 FINDO_ALIAS_SNAPSHOT=1 command findo "$@" 3< <(_findo_alias_input) && builtin print -rn -- .) || return
   else
     selected=$(FINDO_ZSH_PICK=1 command findo "$@" && builtin print -rn -- .) || return
   fi
@@ -113,6 +128,18 @@ function findo {
   fi
 
   case $1 in
+    aliases)
+      FINDO_ALIAS_SNAPSHOT=1 command findo "$@" 3< <(_findo_alias_input)
+      return
+      ;;
+    history)
+      if [[ -o interactive && -t 0 ]]; then
+        _findo_history_input | FINDO_HISTORY_INPUT=1 command findo "$@"
+      else
+        command findo "$@"
+      fi
+      return
+      ;;
     import-aliases)
       _findo_alias_input | command findo "$@" || return
       ;;
@@ -120,14 +147,14 @@ function findo {
       for arg in "${@:2}"; do
         case $arg in
           --) break ;;
-          --last|--last=true|--last=True|--last=TRUE|--last=t|--last=T|--last=1)
+          --last|-l|(--last|-l)=(true|True|TRUE|t|T|1)|-l[dhlnt]*)
             previous=${history[$(( HISTCMD - 1 ))]}
             break ;;
         esac
       done
       FINDO_LAST_COMMAND=$previous command findo "$@" || return
       ;;
-    edit|rm)
+    edit|rm|restore)
       command findo "$@" || return
       ;;
     *)

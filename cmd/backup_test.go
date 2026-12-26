@@ -25,7 +25,7 @@ func TestBackupAndRestorePreserveEntries(t *testing.T) {
 		{Name: "prefix", Type: "partial", Command: "printf "},
 		{Name: "template", Type: "snippet", Command: "printf '%s' '<value=hello>'", Confirm: true},
 		{Name: "read me", Type: "note", Command: "\n\t\"\"\"\n[[entries]]\rtext\x1b\x7f\n\n"},
-		{Name: "empty-alias", Type: "alias", Command: ""},
+		{Name: "empty-alias", Type: "alias", Command: "", AliasOrigin: store.AliasImportedFromZsh},
 	}
 	if err := store.Update(libraryPath, func(library *store.Library) (bool, error) {
 		library.Entries = entries
@@ -164,5 +164,137 @@ func TestRestoreValidatesScopeBeforeWriting(t *testing.T) {
 	library, err := store.Load(path)
 	if err != nil || !slices.EqualFunc(library.Entries, []store.Entry{note, command}, store.Entry.Equal) {
 		t.Fatalf("empty scoped backup changed other types: %+v, %v", library, err)
+	}
+}
+
+func TestBackupInventoryUsesConfiguredFolder(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FINDO_FILE", filepath.Join(dir, "commands.toml"))
+	t.Setenv("FINDO_CONFIG", filepath.Join(dir, "config.toml"))
+	run := func(args ...string) (string, error) {
+		root := New()
+		buffer := &bytes.Buffer{}
+		root.SetOut(buffer)
+		root.SetErr(buffer)
+		root.SetArgs(args)
+		err := root.Execute()
+		return buffer.String(), err
+	}
+	must := func(args ...string) string {
+		t.Helper()
+		out, err := run(args...)
+		if err != nil {
+			t.Fatalf("%v: %v (%s)", args, err, out)
+		}
+		return strings.TrimSpace(out)
+	}
+	folder := filepath.Join(dir, "backups")
+	if got := must("backup", "path"); got != folder {
+		t.Fatalf("default backup folder = %q, want %q", got, folder)
+	}
+	if got := must("backup", "list"); !strings.Contains(got, "No backups") {
+		t.Fatalf("missing default folder: %q", got)
+	}
+
+	must("add", "sample note", "--name", "notes", "--type", "note")
+	must("add", "printf sample", "--name", "sample")
+	must("backup", "all")
+	must("backup", "type", "note", "cmd")
+	must("backup", "type", "note")
+	files, err := os.ReadDir(folder)
+	if err != nil || len(files) != 3 {
+		t.Fatalf("backup files: %v, %v", files, err)
+	}
+	legacy := filepath.Join(folder, "findo-20260101T010000.000000000Z.toml")
+	if !strings.HasPrefix(files[0].Name(), "findo-all-") ||
+		!strings.HasPrefix(files[1].Name(), "findo-cmd-note-") ||
+		!strings.HasPrefix(files[2].Name(), "findo-note-") {
+		t.Fatalf("automatic names should include canonical scopes: %v", files)
+	}
+	if err := os.Rename(filepath.Join(folder, files[0].Name()), legacy); err != nil {
+		t.Fatal(err)
+	}
+	inventory := must("backup", "list")
+	for _, expected := range []string{"all", "cmd,note", filepath.Join(folder, files[2].Name()), legacy} {
+		if !strings.Contains(inventory, expected) {
+			t.Fatalf("missing %q in inventory: %s", expected, inventory)
+		}
+	}
+	must("backup", "delete", legacy)
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Fatalf("deleted file remains: %v", err)
+	}
+
+	override := filepath.Join(dir, "custom backups")
+	must("config", "--backup-dir", override)
+	must("backup", "type", "note")
+	if got := must("backup", "path"); got != override {
+		t.Fatalf("custom backup folder = %q", got)
+	}
+	outside := filepath.Join(folder, files[2].Name())
+	if _, err := run("backup", "delete", outside); err == nil {
+		t.Fatal("delete should reject a backup outside the active folder")
+	}
+	if err := os.Symlink(outside, filepath.Join(override, "link.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run("backup", "delete", "link.toml"); err == nil {
+		t.Fatal("delete should reject symlinks")
+	}
+	if got := must("restore", outside, "--dry-run"); !strings.Contains(got, "no changes") {
+		t.Fatalf("restore must accept files outside the active inventory: %s", got)
+	}
+	must("config", "--backup-dir=")
+	if got := must("backup", "path"); got != folder {
+		t.Fatalf("reset backup folder = %q, want %q", got, folder)
+	}
+}
+
+func TestBackupTypeOutputAndCompletion(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("FINDO_FILE", filepath.Join(dir, "commands.toml"))
+	t.Setenv("FINDO_CONFIG", filepath.Join(dir, "config.toml"))
+	run := func(args ...string) (string, error) {
+		root := New()
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetErr(&bytes.Buffer{})
+		root.SetArgs(args)
+		err := root.Execute()
+		return out.String(), err
+	}
+	path := filepath.Join(dir, "selected.toml")
+	if _, err := run("backup", "type", "cmd,note", "--output", path); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := readBackup(path)
+	if err != nil || !slices.Equal(backup.Types, []string{"cmd", "note"}) {
+		t.Fatalf("scoped backup = %+v, %v", backup, err)
+	}
+	if _, err := run("backup", "type"); err == nil {
+		t.Fatal("backup type requires at least one entry type")
+	}
+
+	for _, test := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"backup", ""}, []string{"all", "delete", "list", "path", "type"}},
+		{[]string{"backup", "type", ""}, []string{"cmd", "partial", "snippet", "note", "alias"}},
+		{[]string{"backup", "type", "cmd", ""}, []string{"partial", "snippet", "note", "alias"}},
+		{[]string{"backup", "type", "cmd,no"}, []string{"cmd,note"}},
+		{[]string{"backup", "--type", "cmd,no"}, []string{"cmd,note"}},
+	} {
+		out, err := run(append([]string{"__complete"}, test.args...)...)
+		var candidates []string
+		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
+			if !strings.HasPrefix(line, ":") {
+				value, _, _ := strings.Cut(line, "\t")
+				candidates = append(candidates, value)
+			}
+		}
+		if err != nil || !slices.Equal(candidates, test.want) {
+			t.Errorf("completion %v = %v, %v; want %v", test.args, candidates, err, test.want)
+		}
 	}
 }

@@ -17,16 +17,20 @@ import (
 )
 
 type Settings struct {
-	Sort        string `toml:"sort"`
-	PinnedFirst bool   `toml:"pinned_first"`
-	StartTab    string `toml:"start_tab"`
+	Sort          string `toml:"sort"`
+	PinnedFirst   bool   `toml:"pinned_first"`
+	StartTab      string `toml:"start_tab"`
+	BackupDir     string `toml:"backup_dir"`
+	HistoryHeight string `toml:"history_height"`
+	ConfirmPrompt bool   `toml:"confirm_prompt"`
 }
 
 var SortOrders = []string{"newest", "oldest", "modified", "name", "library"}
 var StartTabs = []string{"all", "pinned", "commands", "partials", "snippets", "notes", "aliases"}
+var HistoryHeights = []string{"quarter", "half", "three-quarter", "full"}
 
 func Defaults() Settings {
-	return Settings{Sort: "newest", StartTab: "all"}
+	return Settings{Sort: "newest", StartTab: "all", HistoryHeight: "half", ConfirmPrompt: true}
 }
 
 func Path() (string, error) {
@@ -47,7 +51,20 @@ func (s Settings) Validate() error {
 	if !slices.Contains(StartTabs, s.StartTab) {
 		return fmt.Errorf("invalid start_tab %q (use %s)", s.StartTab, strings.Join(StartTabs, ", "))
 	}
+	if s.BackupDir != "" && (!filepath.IsAbs(s.BackupDir) || strings.ContainsAny(s.BackupDir, "\x00\r\n")) {
+		return fmt.Errorf("backup_dir must be an absolute folder path or empty to use the default")
+	}
+	if !slices.Contains(HistoryHeights, s.HistoryHeight) {
+		return fmt.Errorf("invalid history_height %q (use %s)", s.HistoryHeight, strings.Join(HistoryHeights, ", "))
+	}
 	return nil
+}
+
+func (s Settings) BackupDirectory(libraryPath string) string {
+	if s.BackupDir != "" {
+		return filepath.Clean(s.BackupDir)
+	}
+	return filepath.Join(filepath.Dir(libraryPath), "backups")
 }
 
 func Load(path string) (Settings, error) {

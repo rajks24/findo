@@ -117,11 +117,13 @@ func (m *model) View() string {
 		body = m.helpView(width)
 	case tagMode:
 		body = m.tagView(width, bodyHeight)
+	case shellAliasesMode:
+		body = m.shellAliasesView(width, bodyHeight)
 	case settingsMode:
 		body = m.settingsView(width)
 	case readerMode:
 		body = m.readerView(width, bodyHeight)
-	case removeMode, runMode, parameterMode:
+	case removeMode, runMode, insertMode, parameterMode:
 		body = m.dialogView(width, bodyHeight)
 	default:
 		body = m.browseView(width, bodyHeight)
@@ -186,6 +188,18 @@ func (m *model) footer(width int) []string {
 		}
 	case removeMode, runMode:
 		first = bar(chip("y", "Confirm"), chip("Esc", "Cancel"), chip("Pg↑/↓", "Scroll"))
+	case insertMode:
+		sendKey, label := "Enter", "Send to prompt"
+		if m.pending.Confirm {
+			sendKey = "y"
+		}
+		if width < 34 {
+			label = "Send"
+		}
+		first = bar(chip(sendKey, label), chip("Esc", "Cancel"))
+		if ansi.StringWidth(first)+3+ansi.StringWidth("Pg↑/↓ Scroll") <= width {
+			first = bar(first, chip("Pg↑/↓", "Scroll"))
+		}
 	case parameterMode:
 		first = bar(chip("Enter", "Continue"), chip("Esc", "Cancel"))
 	case searchMode:
@@ -197,11 +211,17 @@ func (m *model) footer(width int) []string {
 		}
 		first = bar(chip("Enter", action), chip("Esc", "Cancel"))
 		second = chip("↑/↓", "Select")
+	case shellAliasesMode:
+		first = bar(chip("Esc", "Back"), chip("↑/↓", "Browse"), chip("Pg↑/↓", "Page"))
 	case settingsMode:
-		first = bar(chip("↑/↓", "Select"), chip("←/→", "Change"), chip("Ctrl+S", "Save"), chip("Esc", "Cancel"))
+		change := chip("←/→", "Change")
+		if m.settingsField == backupDirField {
+			change = chip("Type", "Path")
+		}
+		first = bar(chip("↑/↓", "Select"), change, chip("Ctrl+S", "Save"), chip("Esc", "Cancel"))
 		if ansi.StringWidth(first) > width {
 			first = bar(chip("Ctrl+S", "Save"), chip("Esc", "Cancel"))
-			second = bar(chip("↑/↓", "Select"), chip("←/→", "Change"))
+			second = bar(chip("↑/↓", "Select"), change)
 		}
 	default:
 		first = bar(chip("/", "Search"), chip("t", "Tags"), chip("s", "Settings"), chip("←/→ Tab", "Types"), chip("n", "New"), chip("?", "Keys"), chip("q", "Quit"))
@@ -210,6 +230,9 @@ func (m *model) footer(width int) []string {
 		}
 		if entry, ok := m.current(); ok {
 			enter := "Use"
+			if m.settings.ConfirmPrompt {
+				enter = "Review"
+			}
 			if entry.Type == "note" {
 				enter = "Read"
 			}
@@ -431,7 +454,14 @@ func (m *model) layoutDetail(entry store.Entry, width, height int) detailPane {
 		header = append(header, ends(kind, m.tone(muted, fmt.Sprintf("CLI #%d", index+1)), width))
 	}
 	if height < 10 {
-		return detailPane{header: header, contentWidth: width, contentRows: max(0, height-len(header)-1)}
+		var metadata []string
+		if height > len(header) && store.RunnableType(entry.Type) {
+			metadata = m.detailMetadata(entry, width, max(1, height-len(header)-2))
+		}
+		return detailPane{
+			header: header, metadata: metadata, contentWidth: width,
+			contentRows: max(0, height-len(header)-len(metadata)-1),
+		}
 	}
 
 	// Budget the metadata and description around a readable preview. The
@@ -442,8 +472,7 @@ func (m *model) layoutDetail(entry store.Entry, width, height int) detailPane {
 	if previewSize > 2 {
 		previewReserve++ // scroll indicator
 	}
-	metadata := m.detailMetadata(entry, width)
-	metadata = metadata[:min(len(metadata), max(0, height-len(header)-previewReserve))]
+	metadata := m.detailMetadata(entry, width, height-len(header)-previewReserve)
 	if roomy && len(metadata) > 0 {
 		metadata = append([]string{""}, metadata...)
 	}
@@ -499,20 +528,54 @@ func (m *model) layoutDetail(entry store.Entry, width, height int) detailPane {
 	return detailPane{header: header, metadata: metadata, contentWidth: contentWidth, contentRows: contentRows, frame: true}
 }
 
-func (m *model) detailMetadata(entry store.Entry, width int) []string {
-	var lines []string
-	if entry.Confirm && store.RunnableType(entry.Type) {
-		lines = append(lines, m.bold(muted, "CLI run")+m.tone(rose, "  Confirmation required"))
+func (m *model) detailMetadata(entry store.Entry, width, maxRows int) []string {
+	if maxRows <= 0 {
+		return nil
 	}
-	added := m.bold(muted, "Added") + m.tone(muted, "  "+entryTime(entry.CreatedAt))
-	if entry.ModifiedAt.IsZero() {
-		return append(lines, added)
+	fields := []string{m.bold(muted, "Added") + m.tone(muted, "  "+entryTime(entry.CreatedAt))}
+	if !entry.ModifiedAt.IsZero() {
+		fields = append(fields, m.bold(muted, "Modified")+m.tone(muted, "  "+entryTime(entry.ModifiedAt)))
 	}
-	modified := m.bold(muted, "Modified") + m.tone(muted, "  "+entryTime(entry.ModifiedAt))
-	if ansi.StringWidth(added)+4+ansi.StringWidth(modified) <= width {
-		return append(lines, added+"    "+modified)
+	if entry.Type == "alias" {
+		source := entry.AliasSourceLabel()
+		for _, live := range m.shellAliases {
+			if live.Name == entry.Name {
+				source += " · zsh takes precedence"
+				break
+			}
+		}
+		fields = append(fields, m.bold(muted, "Source")+m.tone(muted, "  "+source))
 	}
-	return append(lines, added, modified)
+	status := m.confirmRunStatus(entry)
+	if status != "" {
+		fields = append(fields, status)
+	}
+	divider := m.tone(rule, "  │  ")
+	lines := []string{fields[0]}
+	for _, field := range fields[1:] {
+		last := len(lines) - 1
+		joined := lines[last] + divider + field
+		if ansi.StringWidth(joined) <= width {
+			lines[last] = joined
+		} else {
+			lines = append(lines, field)
+		}
+	}
+	if len(lines) > maxRows && status != "" {
+		lines[maxRows-1] = lines[len(lines)-1]
+	}
+	return lines[:min(len(lines), maxRows)]
+}
+
+func (m *model) confirmRunStatus(entry store.Entry) string {
+	if !store.RunnableType(entry.Type) {
+		return ""
+	}
+	value, color := "Off", ink
+	if entry.Confirm {
+		value, color = "On", rose
+	}
+	return m.bold(muted, "Confirm run") + "  " + m.tone(color, value)
 }
 
 func entryTime(value time.Time) string {
@@ -533,7 +596,7 @@ func (m *model) readerView(width, height int) []string {
 	title := m.bold(ink, oneLine(entry.Name))
 	index := m.visible[m.cursor]
 	kind := m.bold(color, fmt.Sprintf("%s #%d", label, m.typeNumbers[index]))
-	lines := []string{ends(title, kind, width), m.tone(rule, strings.Repeat("─", width)), ""}
+	lines := []string{ends(title, kind, width), m.tone(rule, strings.Repeat("─", width)), m.confirmRunStatus(entry)}
 	return append(lines, m.previewWindow(entry, width, max(1, height-readerHeaderRows-1), m.previewOffset)...)
 }
 
@@ -557,7 +620,7 @@ func (m *model) scrollPreview(key string) {
 	capacity := m.height - 2 - len(m.footer(width))
 	if m.mode == readerMode {
 		capacity -= readerHeaderRows + 1
-	} else if m.mode == runMode {
+	} else if m.mode == runMode || m.mode == insertMode {
 		entry = m.pending
 		entry.Command = m.pendingText
 		capacity -= 4
@@ -597,9 +660,10 @@ func (m *model) helpView(width int) []string {
 		{"/", "Fuzzy search contents, names and #tags"}, {"v / h", "Focus detail / return to library"},
 		{"t", "Filter by tag across tabs"}, {"F3 in Tags", "Reuse a tag in New or Edit"},
 		{"s", "Settings and sort order"},
+		{"a", "Browse aliases defined in the current zsh session"},
 		{"f / Esc", "Open / close the full-screen reader"}, {"PgUp / PgDn", "Page through the selected entry"},
 		{"n / e", "Create / edit an entry"},
-		{"Enter", "Return a command to the prompt with zsh integration, or read a note"},
+		{"Enter", "Review an entry for the shell prompt, or read a note"},
 		{"y / p / d", "Copy / pin / confirm removal"}, {"r", "Run after confirmation"},
 		{"R / q", "Reload file / quit"},
 	} {
@@ -622,11 +686,14 @@ func (m *model) dialogView(width, height int) []string {
 			name, "", m.bold(ink, "<"+parameter.Name+">"), m.parameterInput.View(), m.tone(muted, defaultValue),
 		}
 	}
-	title, entry := "Remove entry", m.pending
-	if m.mode == runMode {
+	title, color, entry := "Remove entry", rose, m.pending
+	switch m.mode {
+	case runMode:
 		title, entry.Command = "Run in your shell", m.pendingText
+	case insertMode:
+		title, color, entry.Command = "Send to shell prompt", mint, m.pendingText
 	}
-	lines := []string{m.bold(rose, title), name, ""}
+	lines := []string{m.bold(color, title), name, ""}
 	return append(lines, m.previewWindow(entry, width, max(1, height-4), m.previewOffset)...)
 }
 

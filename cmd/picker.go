@@ -22,7 +22,11 @@ func entrySummary(number int, entry store.Entry) string {
 		parts = append(parts, "#"+strings.Join(entry.Tags, " #"))
 	}
 	parts = append(parts, entry.Command)
-	quoted := strconv.QuoteToGraphic(strings.Join(parts, "  "))
+	return pickerText(strings.Join(parts, "  "))
+}
+
+func pickerText(text string) string {
+	quoted := strconv.QuoteToGraphic(text)
 	return quoted[1 : len(quoted)-1]
 }
 
@@ -78,7 +82,16 @@ func writeSelection(cmd *cobra.Command, text string, snippet bool) error {
 }
 
 func selectEntry(cmd *cobra.Command, entries []store.Entry, query, prompt string, filter bool) (int, error) {
+	labels := make([]string, 0, len(entries))
+	for i, entry := range entries {
+		labels = append(labels, entrySummary(i+1, entry))
+	}
+	return selectCandidate(cmd, labels, query, prompt, filter)
+}
+
+func selectCandidate(cmd *cobra.Command, labels []string, query, prompt string, filter bool, options ...string) (int, error) {
 	flags := []string{"--delimiter=\t", "--with-nth=2..", "--no-multi"}
+	flags = append(flags, options...)
 	if filter {
 		flags = append(flags, "--filter="+query)
 	} else {
@@ -89,10 +102,10 @@ func selectEntry(cmd *cobra.Command, entries []store.Entry, query, prompt string
 		return -1, errors.New("fzf is required for the picker. Install it and put it on PATH")
 	}
 	// Keep the selection protocol independent of options such as --print-query or --expect.
-	fzf.Env = append(os.Environ(), "FZF_DEFAULT_OPTS=", "FZF_DEFAULT_OPTS_FILE=")
+	fzf.Env = pickerEnvironment()
 	var candidates strings.Builder
-	for i, entry := range entries {
-		fmt.Fprintf(&candidates, "%d\t%s\n", i, entrySummary(i+1, entry))
+	for i, label := range labels {
+		fmt.Fprintf(&candidates, "%d\t%s\n", i, label)
 	}
 	fzf.Stdin, fzf.Stderr = strings.NewReader(candidates.String()), cmd.ErrOrStderr()
 	output, err := fzf.Output()
@@ -106,8 +119,12 @@ func selectEntry(cmd *cobra.Command, entries []store.Entry, query, prompt string
 	first, _, _ := strings.Cut(string(output), "\n")
 	index, _, _ := strings.Cut(first, "\t")
 	i, err := strconv.Atoi(index)
-	if err != nil || i < 0 || i >= len(entries) {
+	if err != nil || i < 0 || i >= len(labels) {
 		return -1, errors.New("fzf returned an invalid selection")
 	}
 	return i, nil
+}
+
+func pickerEnvironment() []string {
+	return append(os.Environ(), "FZF_DEFAULT_OPTS=", "FZF_DEFAULT_OPTS_FILE=")
 }

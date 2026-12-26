@@ -41,8 +41,8 @@ func TestImportAliasesIsIdempotent(t *testing.T) {
 	}
 	want := []store.Entry{
 		{Name: "gs", Type: "alias", Command: "git status", Tags: []string{"git"}},
-		{Name: "quoted", Type: "alias", Command: "printf '%s\\n' \"two words\"\nprint done"},
-		{Name: "empty", Type: "alias"},
+		{Name: "quoted", Type: "alias", Command: "printf '%s\\n' \"two words\"\nprint done", AliasOrigin: store.AliasImportedFromZsh},
+		{Name: "empty", Type: "alias", AliasOrigin: store.AliasImportedFromZsh},
 	}
 	if len(library.Entries) != len(want) {
 		t.Fatalf("entries = %#v", library.Entries)

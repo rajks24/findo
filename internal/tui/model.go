@@ -23,7 +23,7 @@ type Result struct {
 	Snippet bool
 }
 
-func Run(ctx context.Context, path, query string, in io.Reader, out io.Writer, copyText func(string) error) (Result, error) {
+func Run(ctx context.Context, path, query string, in io.Reader, out io.Writer, copyText func(string) error, shellAliases []store.Entry) (Result, error) {
 	configPath, err := config.Path()
 	if err != nil {
 		return Result{}, err
@@ -40,7 +40,7 @@ func Run(ctx context.Context, path, query string, in io.Reader, out io.Writer, c
 		path: path, library: library, copyText: copyText,
 		width: 80, height: 24, renderer: lipgloss.NewRenderer(out),
 		search: textinput.New(), parameterInput: textinput.New(),
-		configPath: configPath, settings: settings, category: tabIndex(settings.StartTab),
+		configPath: configPath, settings: settings, category: tabIndex(settings.StartTab), shellAliases: shellAliases,
 	}
 	m.search.Placeholder = "Search library"
 	m.search.Prompt = ""
@@ -61,9 +61,11 @@ const (
 	readerMode
 	removeMode
 	runMode
+	insertMode
 	parameterMode
 	tagMode
 	settingsMode
+	shellAliasesMode
 )
 
 type action int
@@ -94,7 +96,7 @@ var categories = []category{
 	{"Partials", "partial", "Unfinished commands to complete at your prompt."},
 	{"Snippets", "snippet", "Reusable text or code. Use <name> for a value."},
 	{"Notes", "note", "Markdown notes, checklists, and references."},
-	{"Aliases", "alias", "Short names for commands you use often in zsh."},
+	{"Aliases", "alias", "Saved zsh shortcuts. Press a to browse aliases defined in this shell."},
 }
 
 func tabIndex(label string) int {
@@ -125,6 +127,10 @@ type model struct {
 	settings        config.Settings
 	settingsDraft   config.Settings
 	settingsField   int
+	shellAliases    []store.Entry
+	shellAliasQuery textinput.Model
+	shellAliasIndex int
+	backupDirInput  textinput.Model
 	form            editor
 	syntax          syntaxCache
 	preview         previewCache
@@ -148,6 +154,8 @@ func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		m.search.Width = max(12, min(64, m.width-12))
 		m.parameterInput.Width = max(12, min(m.width-12, 72))
 		m.tags.input.Width = max(12, min(64, m.width-12))
+		m.shellAliasQuery.Width = max(12, min(64, m.width-12))
+		m.backupDirInput.Width = max(8, min(56, m.width-4)-17)
 		m.sizeEditor()
 		return m, nil
 	}
@@ -160,10 +168,10 @@ func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		command = m.updateSearch(message)
 	case tagMode:
 		command = m.updateTags(message)
+	case shellAliasesMode:
+		command = m.updateShellAliases(message)
 	case settingsMode:
-		if key, ok := message.(tea.KeyMsg); ok {
-			m.updateSettings(key.String())
-		}
+		command = m.updateSettings(message)
 	case editMode:
 		command = m.updateEditor(message)
 	case parameterMode:
@@ -172,7 +180,7 @@ func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		if key, ok := message.(tea.KeyMsg); ok {
 			m.updateReader(key.String())
 		}
-	case helpMode, removeMode, runMode:
+	case helpMode, removeMode, runMode, insertMode:
 		if key, ok := message.(tea.KeyMsg); ok {
 			command = m.updateDialog(key.String())
 		}
@@ -246,9 +254,10 @@ func (m *model) updateBrowse(key string) tea.Cmd {
 		return m.search.Focus()
 	case "t":
 		return m.openTags(false)
+	case "a":
+		return m.openShellAliases()
 	case "s":
-		m.mode, m.settingsDraft, m.settingsField = settingsMode, m.settings, 0
-		m.setStatus("", false)
+		m.openSettings()
 	case "esc":
 		if m.details {
 			m.details = false
@@ -486,11 +495,21 @@ func (m *model) finishAction(text string) tea.Cmd {
 		} else {
 			m.setStatus("Copied "+m.pending.Name, false)
 		}
-	default:
-		m.result = Result{Text: shell.NormalizeLineEndings(text), Snippet: m.pending.Type == "snippet"}
-		return tea.Quit
+	case insertAction:
+		text = shell.NormalizeLineEndings(text)
+		if m.settings.ConfirmPrompt {
+			m.pendingText, m.mode, m.previewOffset = text, insertMode, 0
+			m.setStatus("", false)
+			return nil
+		}
+		return m.sendToPrompt(text)
 	}
 	return nil
+}
+
+func (m *model) sendToPrompt(text string) tea.Cmd {
+	m.result = Result{Text: text, Snippet: m.pending.Type == "snippet"}
+	return tea.Quit
 }
 
 func (m *model) updateDialog(key string) tea.Cmd {
@@ -504,9 +523,18 @@ func (m *model) updateDialog(key string) tea.Cmd {
 	case "up", "down", "j", "k", "home", "end", "pgup", "pgdown":
 		m.scrollPreview(key)
 	case "esc", "n", "enter":
+		if key == "enter" && m.mode == insertMode {
+			if m.pending.Confirm {
+				return nil
+			}
+			return m.sendToPrompt(m.pendingText)
+		}
 		m.mode = browseMode
 		m.setStatus("Canceled", false)
 	case "y":
+		if m.mode == insertMode {
+			return m.sendToPrompt(m.pendingText)
+		}
 		if m.mode == runMode {
 			m.result = Result{Text: m.pendingText, Run: true}
 			return tea.Quit

@@ -1,10 +1,11 @@
 # Local findo data
-/commands.toml
-/config.toml
-/backups/
+commands.toml
+config.toml
+backups/
 *.toml.lock
 *.local.toml
 *-backup.toml
+findo-*-????????T??????.?????????Z.toml
 .findo-*
 
 # Build and test output

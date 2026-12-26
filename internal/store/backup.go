@@ -24,15 +24,16 @@ type backupDocument struct {
 }
 
 type backupEntry struct {
-	Name       string         `toml:"name"`
-	Type       string         `toml:"type"`
-	Content    *backupContent `toml:"command"`
-	Desc       string         `toml:"description"`
-	Tags       []string       `toml:"tags"`
-	Confirm    bool           `toml:"confirm"`
-	Pinned     bool           `toml:"pinned"`
-	CreatedAt  time.Time      `toml:"created_at,omitempty"`
-	ModifiedAt time.Time      `toml:"modified_at,omitempty"`
+	Name        string         `toml:"name"`
+	Type        string         `toml:"type"`
+	Content     *backupContent `toml:"command"`
+	Desc        string         `toml:"description"`
+	Tags        []string       `toml:"tags"`
+	Confirm     bool           `toml:"confirm"`
+	Pinned      bool           `toml:"pinned"`
+	AliasOrigin string         `toml:"alias_origin,omitempty"`
+	CreatedAt   time.Time      `toml:"created_at,omitempty"`
+	ModifiedAt  time.Time      `toml:"modified_at,omitempty"`
 }
 
 type backupContent string
@@ -102,7 +103,7 @@ func EncodeBackup(writer io.Writer, backup Backup) error {
 		content := backupContent(entry.Command)
 		document.Entries = append(document.Entries, backupEntry{
 			Name: entry.Name, Type: entry.Type, Content: &content, Desc: entry.Desc,
-			Tags: entry.Tags, Confirm: entry.Confirm, Pinned: entry.Pinned,
+			Tags: entry.Tags, Confirm: entry.Confirm, Pinned: entry.Pinned, AliasOrigin: entry.AliasOrigin,
 			CreatedAt: entry.CreatedAt, ModifiedAt: entry.ModifiedAt,
 		})
 	}
@@ -138,7 +139,7 @@ func DecodeBackup(reader io.Reader) (Backup, error) {
 		}
 		entry := Entry{
 			Name: record.Name, Type: record.Type, Command: string(*record.Content), Desc: record.Desc,
-			Tags: record.Tags, Confirm: record.Confirm, Pinned: record.Pinned,
+			Tags: record.Tags, Confirm: record.Confirm, Pinned: record.Pinned, AliasOrigin: record.AliasOrigin,
 			CreatedAt: record.CreatedAt, ModifiedAt: record.ModifiedAt,
 		}
 		if !slices.Contains(backup.Types, entry.Type) {

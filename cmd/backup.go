@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,45 +18,92 @@ func backupCmd() *cobra.Command {
 	command := &cobra.Command{
 		Use:   "backup [file]",
 		Short: "Save an editable TOML backup of your entries",
-		Long:  "Save entry fields and original content to a new TOML file. Without a path, writes a timestamped file in the backups folder beside the library.",
+		Long:  "Save entry fields and original content to a new TOML file. Without a path, writes a timestamped file in the configured backup folder.",
 		Args:  cobra.MaximumNArgs(1),
-		Example: "  findo backup\n" +
-			"  findo backup ./release-backup.toml --type cmd,partial",
+		Example: "  findo backup all\n" +
+			"  findo backup type cmd,partial --output ./release-backup.toml",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			kinds, err := backupTypes(cmd, types)
 			if err != nil {
 				return err
 			}
-			libraryPath, err := store.Path()
-			if err != nil {
-				return err
-			}
-			library, err := store.Load(libraryPath)
-			if err != nil {
-				return err
-			}
-			path := filepath.Join(filepath.Dir(libraryPath), "backups", "findo-"+time.Now().UTC().Format("20060102T150405.000000000Z")+".toml")
+			destination := ""
 			if len(args) != 0 {
-				path, err = filepath.Abs(args[0])
-				if err != nil {
-					return err
-				}
+				destination = args[0]
 			}
-			backup, err := store.NewBackup(library, kinds)
-			if err != nil {
-				return err
-			}
-			if err := filetxn.Create(path, func(writer io.Writer) error {
-				return store.EncodeBackup(writer, backup)
-			}); err != nil {
-				return fmt.Errorf("write backup %s: %w", path, err)
-			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Backed up %d entries to %s\n", len(backup.Entries), path)
-			return err
+			return writeBackup(cmd.OutOrStdout(), destination, kinds)
 		},
 	}
 	addBackupTypeFlag(command, &types)
+	command.AddCommand(backupAllCmd(), backupTypeCmd(), backupListCmd(), backupPathCmd(), backupDeleteCmd())
 	return command
+}
+
+func backupAllCmd() *cobra.Command {
+	return &cobra.Command{
+		Use: "all [file]", Short: "Create a backup of all entry types", Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			destination := ""
+			if len(args) != 0 {
+				destination = args[0]
+			}
+			return writeBackup(cmd.OutOrStdout(), destination, nil)
+		},
+	}
+}
+
+func backupTypeCmd() *cobra.Command {
+	var destination string
+	command := &cobra.Command{
+		Use: "type <type> [type ...]", Short: "Create a backup of selected entry types",
+		Args: cobra.MinimumNArgs(1), ValidArgsFunction: completeBackupTypes,
+		Example: "  findo backup type note\n  findo backup type cmd partial\n  findo backup type cmd,partial --output ./shell-entries-backup.toml",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			types, err := validateBackupTypes(args)
+			if err != nil {
+				return err
+			}
+			return writeBackup(cmd.OutOrStdout(), destination, types)
+		},
+	}
+	command.Flags().StringVarP(&destination, "output", "o", "", "write to this file instead of the active backup folder")
+	return command
+}
+
+func writeBackup(output io.Writer, destination string, kinds []string) error {
+	libraryPath, err := store.Path()
+	if err != nil {
+		return err
+	}
+	library, err := store.Load(libraryPath)
+	if err != nil {
+		return err
+	}
+	backup, err := store.NewBackup(library, kinds)
+	if err != nil {
+		return err
+	}
+	var path string
+	if destination == "" {
+		folder, err := activeBackupDirectory()
+		if err != nil {
+			return err
+		}
+		stamp := time.Now().UTC().Format("20060102T150405.000000000Z")
+		path = filepath.Join(folder, "findo-"+backupScope(backup.Types, "-")+"-"+stamp+".toml")
+	} else {
+		path, err = filepath.Abs(destination)
+		if err != nil {
+			return err
+		}
+	}
+	if err := filetxn.Create(path, func(writer io.Writer) error {
+		return store.EncodeBackup(writer, backup)
+	}); err != nil {
+		return fmt.Errorf("write backup %s: %w", path, err)
+	}
+	_, err = fmt.Fprintf(output, "Backed up %d entries to %s\n", len(backup.Entries), path)
+	return err
 }
 
 func restoreCmd() *cobra.Command {
@@ -75,14 +121,9 @@ func restoreCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			file, err := os.Open(args[0])
+			backup, err := readBackup(args[0])
 			if err != nil {
 				return err
-			}
-			backup, err := store.DecodeBackup(file)
-			file.Close()
-			if err != nil {
-				return fmt.Errorf("read backup %s: %w", args[0], err)
 			}
 			backup, err = backup.Select(kinds)
 			if err != nil {
@@ -128,15 +169,24 @@ func restoreCmd() *cobra.Command {
 
 func addBackupTypeFlag(command *cobra.Command, types *[]string) {
 	command.Flags().StringSliceVar(types, "type", nil, "entry types (cmd, partial, snippet, note, alias); repeat or separate with commas")
-	command.RegisterFlagCompletionFunc("type", completeEntryTypes)
+	command.RegisterFlagCompletionFunc("type", func(cmd *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		return completeBackupTypes(cmd, nil, prefix)
+	})
 }
 
 func backupTypes(cmd *cobra.Command, values []string) ([]string, error) {
 	if len(values) == 0 && cmd.Flags().Changed("type") {
 		return nil, fmt.Errorf("--type needs at least one entry type")
 	}
+	if len(values) == 0 {
+		return nil, nil
+	}
+	return validateBackupTypes(values)
+}
+
+func validateBackupTypes(values []string) ([]string, error) {
 	var types []string
-	for _, kind := range values {
+	for _, kind := range strings.Split(strings.Join(values, ","), ",") {
 		kind = strings.TrimSpace(kind)
 		if !store.ValidType(kind) {
 			return nil, fmt.Errorf("unknown entry type %q", kind)

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"io"
 	"path/filepath"
 	"slices"
@@ -188,5 +189,79 @@ func TestSnippetActionReusesValuesAndRequiresRunConfirmation(t *testing.T) {
 	m.updateDialog("n")
 	if m.mode != browseMode || m.result.Run {
 		t.Fatal("declining confirmation should return to browsing without running")
+	}
+}
+
+func TestWorkbenchReviewsBeforeSendingToPrompt(t *testing.T) {
+	for _, test := range []struct {
+		kind    string
+		confirm bool
+	}{
+		{"cmd", false},
+		{"cmd", true},
+		{"partial", false},
+		{"alias", true},
+		{"snippet", false},
+		{"snippet", true},
+	} {
+		t.Run(fmt.Sprintf("%s/confirm=%t", test.kind, test.confirm), func(t *testing.T) {
+			kind := test.kind
+			entry := store.Entry{Name: "example", Type: kind, Command: "echo sample\r", Confirm: test.confirm}
+			if kind == "snippet" {
+				entry.Command = "echo <value=sample>\r"
+			}
+			m := &model{
+				settings: config.Defaults(), parameterInput: textinput.New(),
+				library: store.Library{Entries: []store.Entry{entry}}, visible: []int{0},
+			}
+			key := func(event tea.KeyMsg) tea.Cmd {
+				_, command := m.Update(event)
+				return command
+			}
+			open := func() {
+				key(tea.KeyMsg{Type: tea.KeyEnter})
+				if kind == "snippet" {
+					if m.mode != parameterMode {
+						t.Fatal("snippet should collect values before review")
+					}
+					key(tea.KeyMsg{Type: tea.KeyEnter})
+				}
+			}
+			open()
+			if m.mode != insertMode || m.pendingText != "echo sample\n" || m.result != (Result{}) {
+				t.Fatalf("expected a review with normalized content, mode %v, content %q, result %+v", m.mode, m.pendingText, m.result)
+			}
+			key(tea.KeyMsg{Type: tea.KeyEsc})
+			if m.mode != browseMode || m.result != (Result{}) {
+				t.Fatal("cancel should return to the library")
+			}
+			open()
+			accept := tea.KeyMsg{Type: tea.KeyEnter}
+			if test.confirm {
+				if cmd := key(accept); cmd != nil || m.mode != insertMode || m.result != (Result{}) {
+					t.Fatal("Confirm run should prevent Enter from sending the entry")
+				}
+				accept = tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}}
+			}
+			if cmd := key(accept); cmd == nil {
+				t.Fatal("confirmation should close the Workbench")
+			}
+			if m.result != (Result{Text: "echo sample\n", Snippet: kind == "snippet"}) {
+				t.Fatalf("confirmation should send text to the prompt: %+v", m.result)
+			}
+		})
+	}
+}
+
+func TestWorkbenchPromptReviewCanBeDisabled(t *testing.T) {
+	m := &model{settings: config.Defaults()}
+	m.settings.ConfirmPrompt = false
+	entry := store.Entry{Name: "example", Type: "cmd", Command: "echo sample", Confirm: true}
+	if cmd := m.beginAction(entry, insertAction); cmd == nil || m.result != (Result{Text: entry.Command}) {
+		t.Fatalf("expected direct insertion with review off: %+v", m.result)
+	}
+	m.result = Result{}
+	if cmd := m.beginAction(entry, runAction); cmd != nil || m.mode != runMode || m.result != (Result{}) {
+		t.Fatal("run should still ask for confirmation")
 	}
 }

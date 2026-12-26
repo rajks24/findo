@@ -36,7 +36,7 @@ func New() *cobra.Command {
 		},
 	}
 	root.Flags().BoolVar(&printOnly, "print", false, "print the first fuzzy match without opening the picker")
-	root.AddCommand(addCmd(), searchCmd(), uiCmd(), configCmd(), backupCmd(), restoreCmd(), useCmd("run"), useCmd("copy"), listCmd(), showCmd(), editCmd(), removeCmd(), initCmd(), importAliasesCmd(), exportAliasesCmd())
+	root.AddCommand(addCmd(), historyCmd(), searchCmd(), uiCmd(), configCmd(), backupCmd(), restoreCmd(), useCmd("run"), useCmd("copy"), listCmd(), showCmd(), editCmd(), removeCmd(), initCmd(), aliasesCmd(), importAliasesCmd(), exportAliasesCmd())
 	return root
 }
 
@@ -106,9 +106,8 @@ func addCmd() *cobra.Command {
 	entry := store.Entry{}
 	var last bool
 	command := &cobra.Command{
-		Use:     "add [command]",
-		Short:   "Save a command, partial, snippet, note, or alias",
-		Example: "  findo add 'git status --short' --name status\n  findo add --last --name previous",
+		Use:   "add [content]",
+		Short: "Save a command, partial, snippet, note, or alias",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			switch {
 			case last && len(args) != 0:
@@ -140,47 +139,56 @@ For other shells, pass the command directly to findo add.`)
 			if entry.Type == "alias" && entry.Name == "" {
 				return errors.New("use --name to name the alias")
 			}
-			var tags []string
-			for _, tag := range entry.Tags {
-				tag = strings.TrimSpace(tag)
-				if tag != "" && !slices.Contains(tags, tag) {
-					tags = append(tags, tag)
-				}
-			}
-			entry.Tags = tags
-			err := updateLibrary(func(library *store.Library) (bool, error) {
-				if entry.Name == "" {
-					base := "command"
-					if fields := strings.Fields(entry.Command); len(fields) > 0 {
-						if slug := strings.Trim(nonNameChars.ReplaceAllString(fields[0], "-"), "-"); slug != "" {
-							base = slug
-						}
-					}
-					entry.Name = base
-					for suffix := 2; library.Index(entry.Name) >= 0; suffix++ {
-						entry.Name = fmt.Sprintf("%s-%d", base, suffix)
-					}
-				} else if library.Index(entry.Name) >= 0 {
-					return false, fmt.Errorf("entry %q already exists", entry.Name)
-				}
-				library.Add(entry)
-				return true, nil
-			})
-			if err != nil {
-				return err
-			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Saved %q\n", entry.Name)
-			return err
+			return saveEntry(cmd, entry)
 		},
 	}
-	command.Flags().StringVarP(&entry.Name, "name", "n", "", "name for direct use")
-	command.Flags().StringVarP(&entry.Desc, "desc", "d", "", "searchable description")
-	command.Flags().StringSliceVarP(&entry.Tags, "tags", "t", nil, "comma-separated tags")
+	addMetadataFlags(command, &entry, "unique entry name (required for aliases)")
 	command.Flags().StringVar(&entry.Type, "type", "cmd", "entry type (cmd, partial, snippet, note, alias)")
 	command.RegisterFlagCompletionFunc("type", completeEntryTypes)
-	command.Flags().BoolVar(&entry.Confirm, "confirm", false, "ask for confirmation when using findo run")
-	command.Flags().BoolVar(&last, "last", false, "save the previous command from your zsh history")
+	command.Flags().BoolVar(&entry.Confirm, "confirm", false, "ask before running a cmd, snippet, or alias with findo run")
+	command.Flags().BoolVarP(&last, "last", "l", false, "save the previous command from your zsh history")
+	configureAddHelp(command, &entry)
 	return command
+}
+
+func addMetadataFlags(command *cobra.Command, entry *store.Entry, nameHelp string) {
+	command.Flags().StringVarP(&entry.Name, "name", "n", "", nameHelp)
+	command.Flags().StringVarP(&entry.Desc, "desc", "d", "", "searchable description")
+	command.Flags().StringSliceVarP(&entry.Tags, "tags", "t", nil, "comma-separated tags")
+}
+
+func saveEntry(cmd *cobra.Command, entry store.Entry) error {
+	var tags []string
+	for _, tag := range entry.Tags {
+		tag = strings.TrimSpace(tag)
+		if tag != "" && !slices.Contains(tags, tag) {
+			tags = append(tags, tag)
+		}
+	}
+	entry.Tags = tags
+	err := updateLibrary(func(library *store.Library) (bool, error) {
+		if entry.Name == "" {
+			base := "command"
+			if fields := strings.Fields(entry.Command); len(fields) > 0 {
+				if slug := strings.Trim(nonNameChars.ReplaceAllString(fields[0], "-"), "-"); slug != "" {
+					base = slug
+				}
+			}
+			entry.Name = base
+			for suffix := 2; library.Index(entry.Name) >= 0; suffix++ {
+				entry.Name = fmt.Sprintf("%s-%d", base, suffix)
+			}
+		} else if library.Index(entry.Name) >= 0 {
+			return false, fmt.Errorf("entry %q already exists", entry.Name)
+		}
+		library.Add(entry)
+		return true, nil
+	})
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "Saved %q\n", entry.Name)
+	return err
 }
 
 func listCmd() *cobra.Command {

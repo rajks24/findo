@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/rajks24/findo/internal/shell"
 	"github.com/rajks24/findo/internal/store"
@@ -73,28 +74,16 @@ func importAliasesCmd() *cobra.Command {
 					return errors.New("load findo init zsh and run findo import-aliases from zsh")
 				}
 			}
-			reader := bufio.NewReader(input)
-			var aliases []store.Entry
-			for {
-				name, err := reader.ReadString(0)
-				if errors.Is(err, io.EOF) && name == "" && len(aliases) == 0 {
-					return errors.New("load findo init zsh and run findo import-aliases from zsh")
-				}
-				if err != nil {
-					return fmt.Errorf("read alias name: %w", err)
-				}
-				if name == "\x00" {
-					break
-				}
-				value, err := reader.ReadString(0)
-				if err != nil {
-					return fmt.Errorf("read alias value: %w", err)
-				}
-				aliases = append(aliases, store.Entry{Type: "alias", Name: strings.TrimSuffix(name, "\x00"), Command: strings.TrimSuffix(value, "\x00")})
+			aliases, err := readShellAliasSnapshot(input)
+			if err == io.EOF {
+				return errors.New("load findo init zsh and run findo import-aliases from zsh")
+			}
+			if err != nil {
+				return err
 			}
 			var imported int
 			var conflicts []string
-			err := updateLibrary(func(library *store.Library) (bool, error) {
+			err = updateLibrary(func(library *store.Library) (bool, error) {
 				indices := make(map[string]int, len(library.Entries))
 				for i, entry := range library.Entries {
 					indices[entry.Name] = i
@@ -108,6 +97,7 @@ func importAliasesCmd() *cobra.Command {
 						continue
 					}
 					indices[entry.Name] = len(library.Entries)
+					entry.AliasOrigin = store.AliasImportedFromZsh
 					library.Add(entry)
 					imported++
 				}
@@ -122,6 +112,69 @@ func importAliasesCmd() *cobra.Command {
 			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Imported %d aliases\n", imported)
 			return err
+		},
+	}
+}
+
+// A nil slice means no shell snapshot was supplied. An empty slice is a
+// complete snapshot from a shell with no externally managed regular aliases.
+func currentShellAliases() ([]store.Entry, error) {
+	if os.Getenv("FINDO_ALIAS_SNAPSHOT") != "1" {
+		return nil, nil
+	}
+	input := os.NewFile(3, "findo shell aliases")
+	defer input.Close()
+	return readShellAliasSnapshot(input)
+}
+
+func readShellAliasSnapshot(input io.Reader) ([]store.Entry, error) {
+	reader := bufio.NewReader(input)
+	aliases := []store.Entry{}
+	for {
+		name, err := reader.ReadString(0)
+		if err == io.EOF && name == "" && len(aliases) == 0 {
+			return nil, io.EOF
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read zsh alias name: %w", err)
+		}
+		if name == "\x00" {
+			return aliases, nil
+		}
+		value, err := reader.ReadString(0)
+		if err != nil {
+			return nil, fmt.Errorf("read zsh alias expansion: %w", err)
+		}
+		aliases = append(aliases, store.Entry{Type: "alias", Name: strings.TrimSuffix(name, "\x00"), Command: strings.TrimSuffix(value, "\x00")})
+	}
+}
+
+func aliasesCmd() *cobra.Command {
+	return &cobra.Command{
+		Use: "aliases", Short: "List saved aliases and aliases defined by the current zsh session", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			external, err := currentShellAliases()
+			if err != nil {
+				return err
+			}
+			library, err := readLibrary()
+			if err != nil {
+				return err
+			}
+			if external == nil {
+				fmt.Fprintln(cmd.ErrOrStderr(), "Open an integrated zsh session to include its shell aliases.")
+			}
+			output := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
+			fmt.Fprintln(output, "NAME\tSOURCE\tEXPANSION")
+			for _, entry := range external {
+				fmt.Fprintf(output, "%s\tzsh session\t%s\n", pickerText(entry.Name), pickerText(entry.Command))
+			}
+			for _, entry := range library.Entries {
+				if entry.Type == "alias" {
+					fmt.Fprintf(output, "%s\t%s\t%s\n", pickerText(entry.Name), entry.AliasSourceLabel(), pickerText(entry.Command))
+				}
+			}
+			return output.Flush()
 		},
 	}
 }

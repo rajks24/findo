@@ -126,3 +126,34 @@ func TestMissingArgumentsShowUsage(t *testing.T) {
 		})
 	}
 }
+
+func TestAddHelpUsesSelectedType(t *testing.T) {
+	for _, test := range []struct {
+		flags []string
+		want  []string
+	}{
+		{[]string{"-h"}, []string{"Entry types", "--type <type> --help", "repo-status", "author-log", "branch-review", "Release checklist", "fstatus", "--last"}},
+		{[]string{"--type", "cmd", "-h"}, []string{"Save a command (cmd)", "recent-commits", "--confirm"}},
+		{[]string{"--type", "partial", "-h"}, []string{"Save a partial command (partial)", "cursor at the end", "find-lines"}},
+		{[]string{"--type", "snippet", "-h"}, []string{"Save a snippet (snippet)", "<name=default>", "author-summary"}},
+		{[]string{"--type", "note", "-h"}, []string{"Save a note (note)", "Notes tab", "Review notes"}},
+		{[]string{"--help", "--type=alias"}, []string{"Save an alias (alias)", "Use --name", "findo init zsh", "fstatus"}},
+		{[]string{"--type", "unknown", "-h"}, []string{"Unknown entry type", "Entry types"}},
+	} {
+		t.Run(strings.Join(test.flags, " "), func(t *testing.T) {
+			command := New()
+			var output bytes.Buffer
+			command.SetOut(&output)
+			command.SetArgs(append([]string{"add"}, test.flags...))
+			if err := command.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			help := strings.Join(strings.Fields(output.String()), " ")
+			for _, want := range test.want {
+				if !strings.Contains(help, want) {
+					t.Errorf("help missing %q:\n%s", want, &output)
+				}
+			}
+		})
+	}
+}

@@ -30,3 +30,21 @@ func completeEntryNames(_ *cobra.Command, args []string, prefix string) ([]strin
 func completeEntryTypes(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 	return store.EntryTypes(), cobra.ShellCompDirectiveNoFileComp
 }
+
+func completeBackupTypes(_ *cobra.Command, args []string, word string) ([]string, cobra.ShellCompDirective) {
+	start, prefix := "", word
+	if comma := strings.LastIndexByte(word, ','); comma >= 0 {
+		start, prefix = word[:comma+1], word[comma+1:]
+	}
+	used := make(map[string]bool)
+	for _, kind := range strings.Split(strings.Join(args, ",")+","+start, ",") {
+		used[strings.TrimSpace(kind)] = true
+	}
+	var candidates []string
+	for _, kind := range store.EntryTypes() {
+		if !used[kind] && strings.HasPrefix(kind, prefix) {
+			candidates = append(candidates, start+kind)
+		}
+	}
+	return candidates, cobra.ShellCompDirectiveNoFileComp
+}

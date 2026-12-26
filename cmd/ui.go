@@ -25,7 +25,11 @@ func uiCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			result, err := tui.Run(cmd.Context(), path, strings.Join(args, " "), input, output, copyText)
+			aliases, err := currentShellAliases()
+			if err != nil {
+				return err
+			}
+			result, err := tui.Run(cmd.Context(), path, strings.Join(args, " "), input, output, copyText, aliases)
 			if err != nil {
 				return err
 			}

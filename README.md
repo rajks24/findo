@@ -1,12 +1,12 @@
 # findo
 
-findo is a local terminal library for commands, unfinished commands, reusable snippets, notes, and zsh aliases. Use the full-screen Workbench to browse and edit your library, or use the CLI to search, run, copy, and back up entries.
+findo keeps commands, partial commands, snippets, Markdown notes, and zsh aliases in a local library. Browse and edit entries in the full-screen Workbench, capture commands from zsh history, or use the CLI to search, run, copy, and back up your library.
 
 ![findo Workbench showing a snippet, its tags, and its content preview](docs/images/workbench.png)
 
 ## Install on macOS or Linux
 
-You need **Go 1.23 or later** to build findo from source. Install **fzf** for `findo search` and the interactive `findo rm` picker. Use **zsh** if you want selections to appear at your prompt for editing. The Workbench runs independently of fzf and zsh.
+You need **Go 1.23 or later** to build findo from source. Install **fzf** for `findo search`, `findo history`, and the interactive `findo rm` picker. Enable **zsh integration** for history capture, live shell aliases, and editable prompt insertion. The Workbench runs independently of fzf and zsh.
 
 ### macOS
 
@@ -55,7 +55,7 @@ Add the following after your PATH setup and alias definitions in `~/.zshrc`. Run
 eval "$(findo init zsh)"
 ```
 
-With integration loaded, selecting an entry in `findo search` or pressing **Enter** on a command in the Workbench puts the text at your shell prompt for review. Press **Enter** at the prompt when you’re ready to execute it. [Shell integration, completions, and clipboard setup](docs/shell-setup.md)
+With integration loaded, selecting an entry in `findo search` puts the text at your shell prompt. In the Workbench, press **Enter** to review a command. Send it with **Enter** when **Confirm run** is off or **y** when it’s on. Press **Enter** at the shell prompt when you’re ready to execute it. [Shell integration, completions, and clipboard setup](docs/shell-setup.md)
 
 ## Try it
 
@@ -67,6 +67,15 @@ findo ui
 
 In the Workbench, press **/** to search, **t** to filter by tag, **n** to add, or **s** for Settings. Press **?** to see shortcuts. Run `findo list` for a CLI view of the same library.
 
+| What you want to do | Start here |
+| --- | --- |
+| Save the command you just ran | `findo add -l` in integrated zsh |
+| Pick an older command and save it with tags | `findo history -t git,review` |
+| Find a saved entry and put it on your prompt | `findo search repo-status` |
+| Inspect aliases already defined in zsh | `findo aliases` or **a** in the Workbench |
+| Back up every entry | `findo backup all` |
+| Back up selected types | `findo backup type cmd snippet` |
+
 ## Files and settings
 
 | File | Default location |
@@ -75,16 +84,16 @@ In the Workbench, press **/** to search, **t** to filter by tag, **n** to add, o
 | Preferences | `~/.config/findo/config.toml` |
 | Timestamped backups | `backups/` beside the active library |
 
-An absolute `XDG_CONFIG_HOME` changes the default configuration directory. Use `FINDO_FILE` and `FINDO_CONFIG` to override the individual paths. Entries appear newest first by default. Run `findo config` to view your settings, or `findo backup` to save a readable TOML snapshot of your library.
+An absolute `XDG_CONFIG_HOME` changes the default configuration directory. Use `FINDO_FILE` and `FINDO_CONFIG` to override the individual paths. Entries appear newest first by default. Run `findo config` to view your settings, `findo backup all` to save a TOML snapshot, or `findo backup list` to find saved backups and their restore paths.
 
 ## Documentation
 
 | Guide | What it covers |
 | --- | --- |
 | [Workbench guide](docs/workbench.md) | Entry types, tabs, tags, the reader, editing, and keyboard shortcuts |
-| [CLI reference](docs/cli.md) | Every public command, entry fields, shell execution, and editor validation |
+| [CLI reference](docs/cli.md) | Every public command and option, with examples for saving, searching, running, and managing entries |
 | [Configuration and backups](docs/configuration.md) | Paths, preferences, sorting, scoped restore, and migration |
-| [Shell setup](docs/shell-setup.md) | zsh prompt integration, aliases, completions, and platform troubleshooting |
+| [Shell setup](docs/shell-setup.md) | History capture, zsh alias ownership, completions, and platform troubleshooting |
 
 Run `go test ./...` to check the project.
 

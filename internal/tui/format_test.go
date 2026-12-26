@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alecthomas/chroma/v2"
 	tea "github.com/charmbracelet/bubbletea"
@@ -90,5 +91,60 @@ func TestDetailAndRemovalPreviewPreservePastedFormatting(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestEntryViewsShowConfirmRunForRunnableTypes(t *testing.T) {
+	for _, kind := range store.EntryTypes() {
+		for _, confirm := range []bool{false, true} {
+			entry := store.Entry{Name: "Example", Type: kind, Command: "example content", Confirm: confirm}
+			m := &model{
+				renderer: lipgloss.NewRenderer(io.Discard),
+				library:  store.Library{Entries: []store.Entry{entry}},
+			}
+			m.refresh("")
+			for _, lines := range [][]string{m.detailView(85, 24), m.detailView(32, 6), m.readerView(85, 24)} {
+				output := ansi.Strip(strings.Join(lines, "\n"))
+				if !store.RunnableType(kind) {
+					if strings.Contains(output, "Confirm run") {
+						t.Errorf("%s should omit the setting: %q", kind, output)
+					}
+					continue
+				}
+				want := "Confirm run  Off"
+				if confirm {
+					want = "Confirm run  On"
+				}
+				if !strings.Contains(output, want) {
+					t.Errorf("%s should show %q: %q", kind, want, output)
+				}
+			}
+		}
+	}
+}
+
+func TestDetailMetadataGroupsConfirmationWithTimestamps(t *testing.T) {
+	m := &model{renderer: lipgloss.NewRenderer(io.Discard)}
+	entry := store.Entry{
+		Type: "cmd", Confirm: true,
+		CreatedAt:  time.Date(2026, time.January, 12, 14, 0, 0, 0, time.UTC),
+		ModifiedAt: time.Date(2026, time.January, 13, 14, 0, 0, 0, time.UTC),
+	}
+	added := "Added  " + entryTime(entry.CreatedAt)
+	modified := "Modified  " + entryTime(entry.ModifiedAt)
+	status := "Confirm run  On"
+	divider := "  │  "
+	for _, test := range []struct {
+		width, rows int
+		want        string
+	}{
+		{120, 3, added + divider + modified + divider + status},
+		{45, 3, added + "\n" + modified + "\n" + status},
+		{45, 1, status},
+	} {
+		output := ansi.Strip(strings.Join(m.detailMetadata(entry, test.width, test.rows), "\n"))
+		if output != test.want {
+			t.Errorf("metadata at width %d and %d rows = %q, want %q", test.width, test.rows, output, test.want)
+		}
 	}
 }

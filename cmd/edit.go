@@ -124,6 +124,7 @@ func writeEntryDraft(path string, entry store.Entry) error {
 
 `
 	entry.CreatedAt, entry.ModifiedAt = time.Time{}, time.Time{}
+	entry.AliasOrigin = ""
 	if _, err = file.WriteString(guide); err == nil {
 		err = store.EncodeEntry(file, entry)
 	}

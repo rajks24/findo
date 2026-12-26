@@ -17,20 +17,21 @@ import (
 )
 
 type Entry struct {
-	Name       string    `toml:"name"`
-	Type       string    `toml:"type"`
-	Command    string    `toml:"command"`
-	Desc       string    `toml:"description,omitempty"`
-	Tags       []string  `toml:"tags,omitempty"`
-	Confirm    bool      `toml:"confirm,omitempty"`
-	Pinned     bool      `toml:"pinned,omitempty"`
-	CreatedAt  time.Time `toml:"created_at,omitempty"`
-	ModifiedAt time.Time `toml:"modified_at,omitempty"`
+	Name        string    `toml:"name"`
+	Type        string    `toml:"type"`
+	Command     string    `toml:"command"`
+	Desc        string    `toml:"description,omitempty"`
+	Tags        []string  `toml:"tags,omitempty"`
+	Confirm     bool      `toml:"confirm,omitempty"`
+	Pinned      bool      `toml:"pinned,omitempty"`
+	AliasOrigin string    `toml:"alias_origin,omitempty"`
+	CreatedAt   time.Time `toml:"created_at,omitempty"`
+	ModifiedAt  time.Time `toml:"modified_at,omitempty"`
 }
 
 func (entry Entry) Equal(other Entry) bool {
 	return entry.Name == other.Name && entry.Type == other.Type && entry.Command == other.Command &&
-		entry.Desc == other.Desc && entry.Confirm == other.Confirm && entry.Pinned == other.Pinned && slices.Equal(entry.Tags, other.Tags) &&
+		entry.Desc == other.Desc && entry.Confirm == other.Confirm && entry.Pinned == other.Pinned && entry.AliasOrigin == other.AliasOrigin && slices.Equal(entry.Tags, other.Tags) &&
 		entry.CreatedAt.Equal(other.CreatedAt) && entry.ModifiedAt.Equal(other.ModifiedAt)
 }
 
@@ -46,6 +47,9 @@ func (library *Library) Add(entry Entry) {
 
 func (library *Library) Replace(index int, entry Entry) bool {
 	previous := library.Entries[index]
+	if entry.Type == "alias" {
+		entry.AliasOrigin = previous.AliasOrigin
+	}
 	entry.CreatedAt, entry.ModifiedAt = previous.CreatedAt, previous.ModifiedAt
 	if entry.Equal(previous) {
 		return false
@@ -90,12 +94,24 @@ func RunnableType(kind string) bool {
 	return kind == "cmd" || kind == "snippet" || kind == "alias"
 }
 
+const AliasImportedFromZsh = "zsh"
+
+func (entry Entry) AliasSourceLabel() string {
+	if entry.AliasOrigin == AliasImportedFromZsh {
+		return "Imported from zsh"
+	}
+	return "findo library"
+}
+
 func (entry Entry) validate() error {
 	if entry.Name == "" || !utf8.ValidString(entry.Name) || strings.ContainsRune(entry.Name, 0) {
 		return fmt.Errorf("invalid entry name %q", entry.Name)
 	}
 	if !ValidType(entry.Type) {
 		return fmt.Errorf("entry %q has invalid type %q (use %s)", entry.Name, entry.Type, strings.Join(EntryTypes(), ", "))
+	}
+	if entry.AliasOrigin != "" && (entry.Type != "alias" || entry.AliasOrigin != AliasImportedFromZsh) {
+		return fmt.Errorf("entry %q has invalid alias_origin %q", entry.Name, entry.AliasOrigin)
 	}
 	if !utf8.ValidString(entry.Command) || strings.ContainsRune(entry.Command, 0) {
 		return fmt.Errorf("entry %q has an invalid command", entry.Name)
@@ -167,6 +183,9 @@ func DecodeEntryDraft(reader io.Reader) (Entry, error) {
 	}
 	if fields["created_at"] || fields["modified_at"] {
 		return Entry{}, errors.New("findo manages created_at and modified_at. Remove them from the draft")
+	}
+	if fields["alias_origin"] {
+		return Entry{}, errors.New("findo manages alias_origin. Remove it from the draft")
 	}
 	entry := library.Entries[0]
 	return entry, entry.validate()

@@ -67,3 +67,50 @@ func TestSettingsSaveSortAcrossTabsAndPreserveSelection(t *testing.T) {
 		t.Fatalf("settings should persist: %+v, %v", saved, err)
 	}
 }
+
+func TestSettingsEditsBackupFolder(t *testing.T) {
+	dir := t.TempDir()
+	m := &model{width: 80, height: 24, renderer: lipgloss.NewRenderer(io.Discard),
+		settings: config.Defaults(), configPath: filepath.Join(dir, "config.toml"), path: filepath.Join(dir, "commands.toml")}
+	m.openSettings()
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	if m.settingsField != backupDirField || !m.backupDirInput.Focused() {
+		t.Fatal("backup folder field should receive input focus")
+	}
+	want := filepath.Join(dir, "my backups")
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(want), Paste: true})
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	saved, err := config.Load(m.configPath)
+	if err != nil || saved.BackupDir != want || m.mode != browseMode {
+		t.Fatalf("save should persist the backup folder: %+v, %v", saved, err)
+	}
+}
+
+func TestSettingsSavesHistoryHeight(t *testing.T) {
+	m := &model{width: 80, height: 24, renderer: lipgloss.NewRenderer(io.Discard),
+		settings: config.Defaults(), configPath: filepath.Join(t.TempDir(), "config.toml")}
+	m.openSettings()
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	saved, err := config.Load(m.configPath)
+	if err != nil || saved.HistoryHeight != "three-quarter" || m.mode != browseMode {
+		t.Fatalf("save should persist the history height: %+v, %v", saved, err)
+	}
+}
+
+func TestSettingsCanTurnOffPromptReview(t *testing.T) {
+	m := &model{width: 80, height: 24, renderer: lipgloss.NewRenderer(io.Discard),
+		settings: config.Defaults(), configPath: filepath.Join(t.TempDir(), "config.toml")}
+	m.openSettings()
+	for range confirmPromptField {
+		m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlS})
+	saved, err := config.Load(m.configPath)
+	if err != nil || saved.ConfirmPrompt || m.mode != browseMode {
+		t.Fatalf("save should turn off prompt review: %+v, %v", saved, err)
+	}
+}
