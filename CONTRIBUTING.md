@@ -27,6 +27,8 @@ zsh -n cmd/init.zsh
 
 `gofmt -l .` should produce no output. If it lists files, format the files you changed with `gofmt -w`.
 
+GitHub Actions runs one Ubuntu job with Go 1.23 on pushes to `main` and pull requests. Tags starting with `v` and manual CI runs also check the latest stable Go on Ubuntu and macOS. To run those checks before tagging, open **Actions → CI → Run workflow** and choose the branch.
+
 For a bug report, include your OS, shell, steps using sample entries, and what you expected. Strip private commands, paths, and tokens from examples and screenshots. For a pull request, describe the user-facing change and how you verified it. Update the relevant [user guide](README.md#documentation) when behavior changes.
 
 Use the [security policy](SECURITY.md) for potential vulnerabilities.
@@ -37,7 +39,7 @@ The [findo formula](Formula/findo.rb) is the source for the development build an
 
 ### Publish the stable one-line install
 
-1. Publish the findo source at `rajks24/findo` and push a release tag such as `v0.1.0`.
+1. Push a release tag such as `v0.1.0` to the public `rajks24/findo` repository.
 2. Create a public repository named `rajks24/homebrew-tap` and copy `Formula/findo.rb` into its `Formula/` directory.
 3. In the tap copy, add the tagged source archive’s `url` and its actual `sha256`. Keep the `head` entry to support builds from `main`. [Homebrew formula cookbook](https://docs.brew.sh/Formula-Cookbook)
 4. Push the tap formula, then verify the install and formula test on macOS and Linux before updating the user-facing install command.

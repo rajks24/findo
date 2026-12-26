@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,13 +18,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            go: '1.23.x'
-          - os: ubuntu-latest
-            go: stable
-          - os: macos-latest
-            go: stable
+        os: [ubuntu-latest]
+        go: ['1.23.x']
+        include: >-
+          ${{ fromJSON((github.event_name == 'workflow_dispatch' || github.ref_type == 'tag')
+            && '[{"os":"ubuntu-latest","go":"stable"},{"os":"macos-latest","go":"stable"}]' || '[]') }}
     env:
       GOTOOLCHAIN: local
     steps:
@@ -50,12 +50,13 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./...
-      - name: Check user-local install, zsh startup, and uninstall
+      - name: Check user-local install, shell setup, and uninstall
         run: |
           installer="$PWD/install.sh"
           export GOCACHE="$(go env GOCACHE)" GOMODCACHE="$(go env GOMODCACHE)"
           test_home="$(mktemp -d)"
           export HOME="$test_home" ZDOTDIR="$test_home"
+          export XDG_CONFIG_HOME="$test_home/.config"
           export FINDO_FILE="$test_home/commands.toml" FINDO_CONFIG="$test_home/config.toml"
           cd "$test_home"
           printf '%s\n' '# existing zsh settings' > zshrc
@@ -64,6 +65,10 @@ jobs:
           "$installer" --zsh
           test "$(grep -Fxc '# findo setup' "$ZDOTDIR/.zshrc")" = 1
           zsh -ic '[[ $(whence -p findo) == "$HOME/.local/bin/findo" && ${+functions[findo]} == 1 ]] && command findo --help >/dev/null'
+          "$installer" --bash
+          bash --noprofile --norc -c '. "$HOME/.bashrc"; test "$(command -v findo)" = "$HOME/.local/bin/findo"'
+          "$installer" --fish
+          test "$(grep -Fxc '# findo setup' "$XDG_CONFIG_HOME/fish/config.fish")" = 1
           "$HOME/.local/bin/findo" add 'echo demo' --name demo
           "$HOME/.local/bin/findo" config --sort name
           "$HOME/.local/bin/findo" backup all
@@ -72,6 +77,8 @@ jobs:
           test ! -e "$HOME/.local/bin/findo"
           test -L .zshrc
           test "$(cat zshrc)" = '# existing zsh settings'
+          test ! -s .bashrc
+          test ! -s "$XDG_CONFIG_HOME/fish/config.fish"
           test -f "$FINDO_FILE"
           test -f "$FINDO_CONFIG"
           test -n "$(find backups -name '*.toml' -type f -print)"

@@ -4,7 +4,7 @@
 
 ## zsh prompt integration
 
-The [source installer](../README.md#option-1---install-script) can set up zsh automatically with `./install.sh --zsh`. It adds one marked setup block to `${ZDOTDIR:-$HOME}/.zshrc`. Open a new zsh session to load it.
+The [public installer](../README.md#option-1---install-script) can set up zsh automatically with `--zsh`. From a checkout, run `./install.sh --zsh` to build from local source. The installer adds one marked setup block to `${ZDOTDIR:-$HOME}/.zshrc`. Open a new zsh session to load it.
 
 For manual setup, add this line after your alias definitions in the same startup file. Run it in your current zsh session to enable it there. Check `whence -p findo` from outside the source folder to verify that zsh resolves the intended binary. If you installed with Homebrew, use Homebrew’s PATH setup. If you installed into `~/.local/bin`, add that directory to `PATH` if needed.
 
@@ -200,7 +200,7 @@ On macOS, findo uses the system clipboard utilities. For navigation on a compact
 
 ## Remove shell setup
 
-Run `./install.sh --uninstall` on macOS or Linux to remove the standard binary and the setup block added by the installer. The uninstall command works without Go. If you installed to a custom directory, locate the binary with `whence -p findo` in zsh or `command -v findo` in Bash, then remove that binary.
+Follow the [uninstall instructions](../README.md#uninstall) on macOS or Linux to remove the standard binary and the setup blocks added by the installer. Uninstall works without Go. If you installed to a custom directory, locate the binary with `whence -p findo` in zsh or `command -v findo` in Bash, then remove that binary.
 
 If you configured zsh manually, remove the findo initialization line and any `bindkey` line for `findo-pick` from your zsh startup file. If you installed completions, remove the generated findo completion file or the corresponding PowerShell profile line. Open a new terminal to clear loaded integrations and completions.
 

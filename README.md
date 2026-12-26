@@ -1,5 +1,10 @@
 # findo
 
+[![Go 1.23 or later](https://img.shields.io/badge/Go-1.23%2B-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Platforms: macOS and Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-2E7D52)](#install-on-macos-or-linux)
+[![CI](https://github.com/rajks24/findo/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/rajks24/findo/actions/workflows/ci.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 findo keeps commands, partial commands, snippets, Markdown notes, and zsh aliases in a local library. Browse and edit entries in the full-screen Workbench, capture commands from zsh history, or use the CLI to search, run, copy, and back up your library.
 
 ![findo Workbench showing a snippet, its tags, and its content preview](docs/images/workbench.png)
@@ -10,17 +15,26 @@ All three options work on macOS and Linux. The standalone CLI and Workbench work
 
 ### Option 1 - Install script
 
-Install the [source build prerequisites](#source-build-prerequisites), then run this from a checkout or extracted copy of the source.
+Install the [source build prerequisites](#source-build-prerequisites), then choose the line for your shell. The installer builds findo from the public `main` branch and installs to `~/.local/bin`. [Review the installer](install.sh)
 
 ```sh
-./install.sh --zsh
+# Bash
+curl -fsSL https://raw.githubusercontent.com/rajks24/findo/main/install.sh | sh -s -- --bash
+
+# zsh
+curl -fsSL https://raw.githubusercontent.com/rajks24/findo/main/install.sh | sh -s -- --zsh
+
+# fish
+curl -fsSL https://raw.githubusercontent.com/rajks24/findo/main/install.sh | sh -s -- --fish
 ```
 
-The script builds for your machine, installs to `~/.local/bin`, and enables integration in your zsh startup file. Open a new zsh session afterward. Use `./install.sh` for the standalone CLI and Workbench. Rerun the installer to update after pulling changes. If a source archive extracts without executable permissions, run `sh ./install.sh --zsh`.
+Each flag sets up `PATH` for future sessions in the selected shell. `--zsh` also enables history capture, prompt insertion, and live aliases. Open a new terminal afterward. Omit the shell flag to install the binary with your current shell configuration. Rerun the same command to update from `main`.
+
+From an existing checkout, run `./install.sh --zsh` or pass the flag for your shell. The same installer uses the source in your checkout, including any local changes.
 
 ### Option 2 - Homebrew
 
-Once the formula is published on the public GitHub repository’s `main` branch, use the same commands on macOS and Linux. Homebrew builds the current development version and installs fzf and shell completions for Bash, zsh, and fish. [Homebrew taps](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) · [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux)
+Use the same commands on macOS and Linux. Homebrew builds the current development version and installs fzf and shell completions for Bash, zsh, and fish. [Homebrew taps](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) · [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux)
 
 ```sh
 brew tap rajks24/findo https://github.com/rajks24/findo.git
@@ -34,16 +48,20 @@ If you are switching from the source installer, use its [uninstall command](#uni
 
 ### Option 3 - Manual install
 
-Install the [source build prerequisites](#source-build-prerequisites), then build and install from the findo source directory.
+Install Git and the [source build prerequisites](#source-build-prerequisites), then clone the public repo and build from the checkout.
 
 ```sh
+git clone https://github.com/rajks24/findo.git
+cd findo
 mkdir -p "$HOME/.local/bin"
 GOBIN="$HOME/.local/bin" go install .
 ```
 
-Once the repository is public at the module path, you can also install from any directory with `GOBIN="$HOME/.local/bin" go install github.com/rajks24/findo@latest`. [Go install documentation](https://go.dev/doc/go-get-install-deprecation)
+From the checkout, run `git pull --ff-only` and repeat `go install` with the same `GOBIN` to update. With Go installed, you can also install from any directory with `GOBIN="$HOME/.local/bin" go install github.com/rajks24/findo@latest`, after creating the destination directory. [Go install documentation](https://go.dev/doc/go-get-install-deprecation)
 
-For either user-local installation, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc` if needed. In fish, use `fish_add_path "$HOME/.local/bin"`. To check the installation, open a new terminal outside the checkout and run:
+If you set up `PATH` manually, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`. In fish, use `fish_add_path "$HOME/.local/bin"`. Follow the [zsh setup](#enable-zsh-prompt-integration-manually) if you want those features after a manual install.
+
+To check any installation, open a new terminal outside the checkout and run the following.
 
 ```sh
 command -v findo
@@ -90,13 +108,13 @@ With integration loaded, selecting an entry in `findo search` puts the text at y
 
 ### Uninstall
 
-From the checkout, run the same command on macOS or Linux.
+To remove a user-local installation on macOS or Linux, run:
 
 ```sh
-./install.sh --uninstall
+curl -fsSL https://raw.githubusercontent.com/rajks24/findo/main/install.sh | sh -s -- --uninstall
 ```
 
-This removes the binary from `~/.local/bin` and the findo setup block written by `--zsh`. The installer and uninstaller report where findo keeps its data. Your entries, preferences, and backups remain available if you reinstall. Open a new terminal to clear integration already loaded in the current session. For custom install paths, manually added integration, or completions, see [Remove shell setup](docs/shell-setup.md#remove-shell-setup).
+From a checkout, use `./install.sh --uninstall`. Both commands remove the binary from `~/.local/bin` and the setup blocks added by the installer. Your entries, preferences, and backups remain available if you reinstall. Open a new terminal to clear any setup already loaded in the current session. For custom install paths, manually added integration, or completions, see [Remove shell setup](docs/shell-setup.md#remove-shell-setup).
 
 ## Try it
 

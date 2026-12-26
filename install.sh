@@ -2,12 +2,14 @@
 set -eu
 
 usage() {
-    printf '%s\n' 'Usage: ./install.sh [--zsh | --uninstall]' \
-        'Build and install findo in ~/.local/bin. Use --zsh to enable integration in your zsh startup file.' \
-        'Use --uninstall to remove the binary and the managed zsh setup while keeping your findo data.'
+    printf '%s\n' 'Usage: install.sh [--bash | --zsh | --fish | --uninstall]' \
+        'Build and install findo in ~/.local/bin.' \
+        'Use --bash, --zsh, or --fish to add that directory to the selected shell PATH.' \
+        'Use --zsh to also enable zsh integration.' \
+        'Use --uninstall to remove the binary and managed shell setup while keeping your findo data.'
 }
 
-remove_zsh_setup() (
+remove_shell_setup() (
     rc=$1
     if [ ! -f "$rc" ] || ! grep -Fxq '# findo setup' "$rc"; then
         exit 0
@@ -22,7 +24,7 @@ remove_zsh_setup() (
         esac
     done
 
-    temp_rc=$(mktemp "$(dirname "$rc")/.findo-zshrc.XXXXXX")
+    temp_rc=$(mktemp "$(dirname "$rc")/.findo-shell.XXXXXX")
     trap 'rm -f "$temp_rc"' EXIT
     trap 'exit 1' HUP INT TERM
     cp -p "$rc" "$temp_rc"
@@ -55,9 +57,72 @@ remove_zsh_setup() (
     printf 'Removed findo setup from %s\n' "$1"
 )
 
-bin_dir="$HOME/.local/bin"
-zsh_dir=${ZDOTDIR:-"$HOME"}
-zsh_rc="$zsh_dir/.zshrc"
+add_shell_setup() {
+    startup_file=$1
+    if [ -f "$startup_file" ] && grep -Fxq '# findo setup' "$startup_file"; then
+        return
+    fi
+    mkdir -p "$(dirname "$startup_file")"
+    printf '\n# findo setup\n' >> "$startup_file"
+    cat >> "$startup_file"
+    printf '# end findo setup\n' >> "$startup_file"
+    printf 'Enabled findo in %s\n' "$startup_file"
+}
+
+setup_bash() {
+    login_rc="$HOME/.bash_profile"
+    for profile in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+        if [ -f "$profile" ]; then
+            login_rc=$profile
+            break
+        fi
+    done
+    for startup in "$HOME/.bashrc" "$login_rc"; do
+        add_shell_setup "$startup" <<'BASH'
+if [ "$(type -P findo)" != "$HOME/.local/bin/findo" ]; then
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+BASH
+    done
+}
+
+setup_zsh() {
+    add_shell_setup "$zsh_rc" <<'ZSH'
+if [[ $(whence -p findo) != "$HOME/.local/bin/findo" ]]; then
+  export PATH="$HOME/.local/bin:$PATH"
+fi
+if (( $+commands[findo] )); then
+  eval "$(command findo init zsh)"
+fi
+ZSH
+}
+
+setup_fish() {
+    add_shell_setup "$fish_rc" <<'FISH'
+set -l findo_executable (command -s findo)
+if test "$findo_executable" != "$HOME/.local/bin/findo"
+    set -gx PATH "$HOME/.local/bin" $PATH
+end
+FISH
+}
+
+install_binary() {
+    if ! command -v go >/dev/null 2>&1; then
+        printf '%s\n' 'Install Go 1.23 or later to build findo.' >&2
+        return 1
+    fi
+    mkdir -p "$bin_dir"
+    case "${0##*/}" in
+        install.sh)
+            source_dir=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+            if [ -f "$source_dir/go.mod" ] && grep -Fxq 'module github.com/rajks24/findo' "$source_dir/go.mod"; then
+                (cd "$source_dir" && GOBIN="$bin_dir" go install .)
+                return
+            fi
+            ;;
+    esac
+    GOBIN="$bin_dir" go install github.com/rajks24/findo@main
+}
 
 show_storage_paths() {
     if [ -x "$bin_dir/findo" ] && "$bin_dir/findo" config --paths 2>/dev/null; then
@@ -72,58 +137,40 @@ show_storage_paths() {
         "$storage_dir/commands.toml" "$storage_dir/config.toml" "$storage_dir/backups"
 }
 
-enable_zsh=false
-if [ "$#" -gt 1 ]; then
-    usage >&2
-    exit 2
-fi
-case "${1-}" in
-    '') ;;
-    --zsh) enable_zsh=true ;;
-    --uninstall)
-        remove_zsh_setup "$zsh_rc"
-        show_storage_paths
-        rm -f "$bin_dir/findo"
-        printf '%s\n' 'Uninstalled findo. Your library, preferences, and backups are kept.' \
-            'Open a new shell session to clear the loaded zsh integration.'
-        exit 0
-        ;;
-    -h|--help) usage; exit 0 ;;
-    *) usage >&2; exit 2 ;;
-esac
-
-if ! command -v go >/dev/null 2>&1; then
-    printf '%s\n' 'Install Go 1.23 or later to build findo.' >&2
-    exit 1
-fi
-
-source_dir=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
-mkdir -p "$bin_dir"
-(cd "$source_dir" && GOBIN="$bin_dir" go install .)
-printf 'Installed %s/findo\n' "$bin_dir"
-show_storage_paths
-
-if [ "$enable_zsh" = true ]; then
-    mkdir -p "$zsh_dir"
-    marker='# findo setup'
-    if [ ! -f "$zsh_rc" ] || ! grep -Fxq "$marker" "$zsh_rc"; then
-        cat >> "$zsh_rc" <<'ZSH'
-
-# findo setup
-if [[ $(whence -p findo) != "$HOME/.local/bin/findo" ]]; then
-  export PATH="$HOME/.local/bin:$PATH"
-fi
-if (( $+commands[findo] )); then
-  eval "$(command findo init zsh)"
-fi
-# end findo setup
-ZSH
-        printf 'Enabled findo in %s\n' "$zsh_rc"
+main() {
+    bin_dir="$HOME/.local/bin"
+    zsh_rc="${ZDOTDIR:-"$HOME"}/.zshrc"
+    fish_rc="${XDG_CONFIG_HOME:-"$HOME/.config"}/fish/config.fish"
+    if [ "$#" -gt 1 ]; then
+        usage >&2
+        return 2
     fi
-    printf '%s\n' 'Open a new zsh session to load the integration.'
-fi
+    case "${1-}" in
+        ''|--bash|--zsh|--fish) ;;
+        --uninstall)
+            for startup in "$zsh_rc" "$fish_rc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+                remove_shell_setup "$startup"
+            done
+            show_storage_paths
+            rm -f "$bin_dir/findo"
+            printf '%s\n' 'Uninstalled findo. Your library, preferences, and backups are kept.' \
+                'Open a new shell session to clear the loaded shell setup.'
+            return
+            ;;
+        -h|--help) usage; return ;;
+        *) usage >&2; return 2 ;;
+    esac
 
-case ":$PATH:" in
-    *":$bin_dir:"*) ;;
-    *) printf '%s\n' 'For this shell, run: export PATH="$HOME/.local/bin:$PATH"' ;;
-esac
+    install_binary
+    printf 'Installed %s/findo\n' "$bin_dir"
+    show_storage_paths
+    case "${1-}" in
+        --bash) setup_bash ;;
+        --zsh) setup_zsh ;;
+        --fish) setup_fish ;;
+        '') printf '%s\n' 'Make sure ~/.local/bin is on your PATH.'; return ;;
+    esac
+    printf '%s\n' 'Open a new shell session to load the setup.'
+}
+
+main "$@"
