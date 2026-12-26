@@ -55,6 +55,8 @@ The default order is newest first by creation time. Press **s** to change it. Se
 | **d**, then **y** | Review and confirm removal |
 | **s / R / ? / q** | Settings, reload, keys, or quit |
 
+In Settings, press **F3** to see the active library, preferences, and backup paths. This screen also lets you change the default library and preferences files. The **Backup folder** setting is on the main Settings page. [Change storage locations](configuration.md#change-storage-locations)
+
 In the reader or focused detail pane, **↑/↓** or **k/j** scroll by row, **Page Up/Page Down** scroll by page, and **Home/End** jump to the first or last page. The row counter includes wrapped lines. Press **Esc** to leave the reader. Notes support Markdown headings, lists, tables, and fenced code.
 
 | On a compact Mac keyboard | Sends |

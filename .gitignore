@@ -1,6 +1,7 @@
 # Local findo data
 commands.toml
 config.toml
+locations.toml
 backups/
 *.toml.lock
 *.local.toml

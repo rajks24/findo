@@ -4,10 +4,13 @@
 
 ## zsh prompt integration
 
-After installing findo, confirm you can run `findo --help`. In zsh, add the following to `~/.zshrc` after your PATH setup and alias definitions. You can also run it in your current zsh session.
+The [source installer](../README.md#install-from-source) can set up zsh automatically with `./install.sh --zsh`. It adds one marked setup block to `${ZDOTDIR:-$HOME}/.zshrc`. Open a new zsh session to load it.
+
+For manual setup, add these lines after your alias definitions in the same startup file. Run them in your current zsh session to enable it there. Check `whence -p findo` from outside the source folder to verify that zsh can resolve the installed binary.
 
 ```zsh
-eval "$(findo init zsh)"
+export PATH="$HOME/.local/bin:$PATH"
+eval "$(command findo init zsh)"
 ```
 
 This integration turns a selection from `findo search` or `findo ui` into editable prompt text. It also lets `findo run` return a saved partial to the prompt for completion. The next press of **Enter** at the shell prompt executes what you see there.
@@ -195,3 +198,11 @@ findo completion powershell | Out-String | Invoke-Expression
 | A restored command references a missing file or program | Check your working directory, `PATH`, and shell. Backup preserves command text. Its dependencies must be available in the destination environment |
 
 On macOS, findo uses the system clipboard utilities. For navigation on a compact Mac keyboard, see the [Workbench shortcut table](workbench.md#browse-and-read).
+
+## Remove shell setup
+
+Run `./install.sh --uninstall` on macOS or Linux to remove the standard binary and the setup block added by the installer. The uninstall command works without Go. If you installed to a custom directory, locate the binary with `whence -p findo` in zsh or `command -v findo` in Bash, then remove that binary.
+
+If you configured zsh manually, remove the findo initialization line and any `bindkey` line for `findo-pick` from your zsh startup file. If you installed completions, remove the generated findo completion file or the corresponding PowerShell profile line. Open a new terminal to clear loaded integrations and completions.
+
+Uninstall preserves [entries, preferences, and backups](configuration.md#where-findo-stores-data).

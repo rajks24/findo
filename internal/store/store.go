@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/rajks24/findo/internal/filetxn"
+	"github.com/rajks24/findo/internal/location"
 )
 
 type Entry struct {
@@ -63,26 +63,7 @@ func (library *Library) Replace(index int, entry Entry) bool {
 }
 
 func Path() (string, error) {
-	if path := os.Getenv("FINDO_FILE"); path != "" {
-		return filepath.Abs(path)
-	}
-	dir, err := ConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "commands.toml"), nil
-}
-
-func ConfigDir() (string, error) {
-	config := os.Getenv("XDG_CONFIG_HOME")
-	if !filepath.IsAbs(config) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		config = filepath.Join(home, ".config")
-	}
-	return filepath.Join(config, "findo"), nil
+	return location.Resolve("FINDO_FILE", "commands.toml", func(d location.Defaults) string { return d.Library })
 }
 
 func EntryTypes() []string {

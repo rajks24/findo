@@ -50,3 +50,29 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: go build ./...
+      - name: Check user-local install, zsh startup, and uninstall
+        run: |
+          installer="$PWD/install.sh"
+          export GOCACHE="$(go env GOCACHE)" GOMODCACHE="$(go env GOMODCACHE)"
+          test_home="$(mktemp -d)"
+          export HOME="$test_home" ZDOTDIR="$test_home"
+          export FINDO_FILE="$test_home/commands.toml" FINDO_CONFIG="$test_home/config.toml"
+          cd "$test_home"
+          printf '%s\n' '# existing zsh settings' > zshrc
+          ln -s zshrc .zshrc
+          "$installer" --zsh
+          "$installer" --zsh
+          test "$(grep -Fxc '# findo setup' "$ZDOTDIR/.zshrc")" = 1
+          zsh -ic '[[ $(whence -p findo) == "$HOME/.local/bin/findo" && ${+functions[findo]} == 1 ]] && command findo --help >/dev/null'
+          "$HOME/.local/bin/findo" add 'echo demo' --name demo
+          "$HOME/.local/bin/findo" config --sort name
+          "$HOME/.local/bin/findo" backup all
+          "$installer" --uninstall
+          "$installer" --uninstall
+          test ! -e "$HOME/.local/bin/findo"
+          test -L .zshrc
+          test "$(cat zshrc)" = '# existing zsh settings'
+          test -f "$FINDO_FILE"
+          test -f "$FINDO_CONFIG"
+          test -n "$(find backups -name '*.toml' -type f -print)"
+          zsh -ic '(( ! ${+functions[findo]} ))'

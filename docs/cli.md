@@ -21,7 +21,7 @@ Run `findo` or `findo -h` to see the command list. Every public command supports
 | `findo copy <ref>` | Copy to the clipboard. Use `--print` to print the text instead |
 | `findo run <ref>` | Run a saved command, snippet, or alias, or put a partial on an integrated zsh prompt |
 | `findo rm [ref]` | Remove by name or number. Omit the reference to choose in fzf and confirm |
-| `findo config` | Show or save preferences. Use `--path` to locate the settings file |
+| `findo config` | Show or save preferences. Use `--paths` to see all active storage paths or `--path` to print just the preferences file |
 | `findo backup [file]` | Write an editable TOML snapshot. Use `--type` to limit its scope |
 | `findo backup all [file]` | Back up all entry types to the active folder or a specified file |
 | `findo backup type <type> [type ...]` | Back up selected types. Accepts separate words or commas and an optional `-o` or `--output` path |
@@ -45,7 +45,7 @@ Run `findo` or `findo -h` to see the command list. Every public command supports
 | `ui` | Pass an optional starting query. For example, `findo ui '#git'` |
 | `copy` | Use `--print` to write to standard output. For example, `findo copy --print 'Release checklist'` |
 | `run` | Use `--print` to inspect the shell-ready text or `--confirm` to request confirmation for this run. For example, `findo run --confirm repo-status` |
-| `config` | Use `--path`, `--sort`, `--pinned-first`, `--start-tab`, `--backup-dir`, `--history-height`, and `--confirm-prompt`. See [settings and examples](configuration.md#settings-and-sorting) |
+| `config` | Use `--paths`, `--path`, `--library-path`, `--preferences-path`, `--backup-dir`, `--sort`, `--pinned-first`, `--start-tab`, `--history-height`, and `--confirm-prompt`. See [storage examples](configuration.md#change-storage-locations) and [settings and sorting](configuration.md#settings-and-sorting) |
 | `backup` | The base command accepts `--type`. The `type` subcommand accepts `-o` or `--output`. See [backup examples](configuration.md#create-a-backup) |
 | `restore` | Use `--type` to scope the restore, `--dry-run` to preview changes, and `--replace` for an exact replacement. See [restore examples](configuration.md#restore-all-entries-or-a-selected-type) |
 | `completion` | Shell generators accept `--no-descriptions`. For example, `findo completion zsh --no-descriptions`. See [Tab completion setup](shell-setup.md#tab-completions) |

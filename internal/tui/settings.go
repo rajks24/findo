@@ -86,6 +86,8 @@ func (m *model) updateSettings(message tea.Msg) tea.Cmd {
 		case "ctrl+s":
 			m.saveSettings()
 			return nil
+		case "f3":
+			return m.openLocations()
 		case "left", "right", " ":
 			direction := 1
 			if key == "left" {
@@ -115,6 +117,12 @@ func (m *model) updateSettings(message tea.Msg) tea.Cmd {
 func (m *model) saveSettings() {
 	original, draft := m.settings, m.settingsDraft
 	draft.BackupDir = m.backupDirInput.Value()
+	if draft.BackupDir != original.BackupDir {
+		if err := config.CheckBackupDirectory(draft.BackupDir); err != nil {
+			m.setStatus(err.Error(), true)
+			return
+		}
+	}
 	settings, err := config.Update(m.configPath, func(current *config.Settings) {
 		if draft.Sort != original.Sort {
 			current.Sort = draft.Sort
@@ -200,7 +208,7 @@ func (m *model) settingsView(width int) []string {
 		"Opens this tab when the workbench starts.",
 		"On opens a review before sending. Confirm run determines the send key.",
 		"Sets the height of the findo history picker.",
-		"Enter an absolute folder path or leave blank for the default.",
+		"Use an absolute folder path or leave blank for the default. Existing backups stay where they are.",
 	}
 	lines = append(lines, "")
 	for _, line := range strings.Split(ansi.Wrap(hints[m.settingsField], width, ""), "\n") {

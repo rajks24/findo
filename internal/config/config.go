@@ -13,6 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/rajks24/findo/internal/filetxn"
+	"github.com/rajks24/findo/internal/location"
 	"github.com/rajks24/findo/internal/store"
 )
 
@@ -34,14 +35,7 @@ func Defaults() Settings {
 }
 
 func Path() (string, error) {
-	if path := os.Getenv("FINDO_CONFIG"); path != "" {
-		return filepath.Abs(path)
-	}
-	dir, err := store.ConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "config.toml"), nil
+	return location.Resolve("FINDO_CONFIG", "config.toml", func(d location.Defaults) string { return d.Preferences })
 }
 
 func (s Settings) Validate() error {

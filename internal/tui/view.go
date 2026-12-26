@@ -121,6 +121,8 @@ func (m *model) View() string {
 		body = m.shellAliasesView(width, bodyHeight)
 	case settingsMode:
 		body = m.settingsView(width)
+	case locationsMode:
+		body = m.locationsView(width, bodyHeight)
 	case readerMode:
 		body = m.readerView(width, bodyHeight)
 	case removeMode, runMode, insertMode, parameterMode:
@@ -227,10 +229,15 @@ func (m *model) footer(width int) []string {
 		if m.settingsField == backupDirField {
 			change = chip("Type", "Path")
 		}
-		first = bar(chip("↑/↓", "Select"), change, chip("Ctrl+S", "Save"), chip("Esc", "Cancel"))
+		first = bar(chip("↑/↓", "Select"), change, chip("Ctrl+S", "Save"), chip("F3", "Paths"), chip("Esc", "Cancel"))
 		if ansi.StringWidth(first) > width {
-			first = bar(chip("Ctrl+S", "Save"), chip("Esc", "Cancel"))
+			first = bar(chip("Ctrl+S", "Save"), chip("F3", "Paths"), chip("Esc", "Back"))
 			second = bar(chip("↑/↓", "Select"), change)
+		}
+	case locationsMode:
+		first = bar(chip("Ctrl+S", "Save"), chip("Esc", "Back"))
+		if width >= 48 {
+			first = bar(first, chip("Tab", "Fields"))
 		}
 	default:
 		first = bar(chip("/", "Search"), chip("t", "Tags"), chip("s", "Settings"), chip("←/→ Tab", "Types"), chip("n", "New"), chip("?", "Keys"), chip("q", "Quit"))

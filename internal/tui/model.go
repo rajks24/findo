@@ -65,6 +65,7 @@ const (
 	parameterMode
 	tagMode
 	settingsMode
+	locationsMode
 	shellAliasesMode
 )
 
@@ -127,6 +128,7 @@ type model struct {
 	settings        config.Settings
 	settingsDraft   config.Settings
 	settingsField   int
+	locations       locationForm
 	shellAliases    []store.Entry
 	shellAliasQuery textinput.Model
 	shellAliasIndex int
@@ -156,6 +158,7 @@ func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		m.tags.input.Width = max(12, min(64, m.width-12))
 		m.shellAliasQuery.Width = max(12, min(64, m.width-12))
 		m.backupDirInput.Width = max(8, min(56, m.width-4)-17)
+		m.locations.resize(m.width - 4)
 		m.sizeEditor()
 		return m, nil
 	}
@@ -172,6 +175,8 @@ func (m *model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		command = m.updateShellAliases(message)
 	case settingsMode:
 		command = m.updateSettings(message)
+	case locationsMode:
+		command = m.updateLocations(message)
 	case editMode:
 		command = m.updateEditor(message)
 	case parameterMode:

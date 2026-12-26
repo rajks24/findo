@@ -6,11 +6,13 @@
 
 | Item | Default | Override |
 | --- | --- | --- |
-| Entries | `~/.config/findo/commands.toml` | `FINDO_FILE` |
-| Settings | `~/.config/findo/config.toml` | `FINDO_CONFIG` |
-| Automatic backup destination | `backups/` beside the active library | Set `backup_dir`, or supply a path for a single backup |
+| Entries | `~/.config/findo/commands.toml` | `--library-path` or `FINDO_FILE` |
+| Preferences | `~/.config/findo/config.toml` | `--preferences-path` or `FINDO_CONFIG` |
+| Backup destination | `backups/` beside the active library | Set `--backup-dir` or supply a path for a single backup |
 
-With an absolute `XDG_CONFIG_HOME`, the two default files live under `$XDG_CONFIG_HOME/findo/`. `findo config --path` shows the effective settings path. To try features against a separate library, set both overrides. Because they’re independent, changing the library path alone still uses your usual preferences.
+Run `findo config --paths` to see all three active paths. `findo config` shows them below the settings, and `findo config --path` prints just the preferences file path. In the Workbench, press **s** for Settings and then **F3** for Storage paths.
+
+With an absolute `XDG_CONFIG_HOME`, the default files live under `$XDG_CONFIG_HOME/findo/`. The saved library and preferences defaults are stored in `locations.toml` in that configuration directory. To try features against a separate library, set both environment overrides. Changing the library path alone still uses your usual preferences.
 
 ```sh
 mkdir -p "$HOME/findo-sandbox"
@@ -20,6 +22,18 @@ findo ui
 ```
 
 The library and settings are plain TOML. findo rewrites a file when saving changes, so comments or custom formatting may be lost. The files contain the values you save, including command arguments, in plain text.
+
+## Change storage locations
+
+```sh
+findo config --paths
+findo config --library-path "$HOME/findo-data/commands.toml" --preferences-path "$HOME/findo-data/config.toml"
+findo config --backup-dir "$HOME/findo-backups"
+```
+
+**Before switching paths, make a backup or copy the files you want to keep using to the new locations.** findo leaves the existing files in place. A missing library starts empty, a missing preferences file uses built-in settings, and an empty backup folder lists no snapshots. If the backup folder is set to its default, it follows the active library. A custom backup folder is stored in the active preferences file.
+
+In **Settings → F3 Storage paths**, enter absolute file paths and press **Ctrl+S**. Quit and reopen the Workbench to switch files. Change the **Backup folder** field on the main Settings page. To reset a path, clear the field or pass an empty value to the corresponding CLI flag. `FINDO_FILE` and `FINDO_CONFIG` take precedence over saved defaults, and **Storage paths** identifies overrides when they are set.
 
 ## Settings and sorting
 

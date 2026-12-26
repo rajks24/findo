@@ -32,30 +32,53 @@ sudo dnf install golang fzf zsh
 
 Check `go version`. If your distribution ships an older Go release, use the official Go installer for your architecture. [Install Go](https://go.dev/doc/install)
 
-### Build and check
+### Install from source
 
-Clone the repository using the URL under GitHub’s **Code** menu, or download and extract the source ZIP from that menu. From the findo source directory, run these commands in zsh, Bash, or another POSIX-style shell.
+From a checkout or an extracted copy of the source, run the installer. It builds for your machine and puts `findo` in `~/.local/bin`. The `--zsh` option also enables the prompt integration in your zsh startup file. Open a new zsh session after installation.
 
 ```sh
-go version
-mkdir -p "$HOME/.local/bin"
-GOBIN="$HOME/.local/bin" go install .
-export PATH="$HOME/.local/bin:$PATH"
+./install.sh --zsh
+```
+
+Run `./install.sh` for the standalone CLI and Workbench. Rerun the installer after updating your checkout. If your shell needs the install directory on `PATH`, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`. In fish, run `fish_add_path "$HOME/.local/bin"`.
+
+Verify the installation from outside the checkout.
+
+```sh
+cd "$HOME"
 command -v findo
 findo --help
 ```
 
-For future terminals, add the `export PATH` line to your shell startup file, such as `~/.zshrc` or `~/.bashrc`. For fish, run `fish_add_path "$HOME/.local/bin"` instead. To update a source installation, build again after updating your checkout.
+### Install with Go from a published repository
 
-### Enable zsh prompt integration
+Once the repository is public at the module path, you can build and install it from any directory. [Go install documentation](https://go.dev/doc/go-get-install-deprecation)
 
-Add the following after your PATH setup and alias definitions in `~/.zshrc`. Run it in your current zsh session too if you want to enable it immediately.
+```sh
+mkdir -p "$HOME/.local/bin"
+GOBIN="$HOME/.local/bin" go install github.com/rajks24/findo@latest
+```
+
+### Enable zsh prompt integration manually
+
+If you installed with Go or skipped `--zsh`, add these lines after your alias definitions in your zsh startup file. Run them in your current zsh session to enable the integration there as well.
 
 ```zsh
-eval "$(findo init zsh)"
+export PATH="$HOME/.local/bin:$PATH"
+eval "$(command findo init zsh)"
 ```
 
 With integration loaded, selecting an entry in `findo search` puts the text at your shell prompt. In the Workbench, press **Enter** to review a command. Send it with **Enter** when **Confirm run** is off or **y** when it’s on. Press **Enter** at the shell prompt when you’re ready to execute it. [Shell integration, completions, and clipboard setup](docs/shell-setup.md)
+
+### Uninstall
+
+From the checkout, run the same command on macOS or Linux.
+
+```sh
+./install.sh --uninstall
+```
+
+This removes the binary from `~/.local/bin` and the findo setup block written by `--zsh`. The installer and uninstaller report where findo keeps its data. Your entries, preferences, and backups remain available if you reinstall. Open a new terminal to clear integration already loaded in the current session. For custom install paths, manually added integration, or completions, see [Remove shell setup](docs/shell-setup.md#remove-shell-setup).
 
 ## Try it
 
@@ -86,7 +109,9 @@ In the Workbench, press **/** to search, **t** to filter by tag, **n** to add, o
 | Preferences | `~/.config/findo/config.toml` |
 | Timestamped backups | `backups/` beside the active library |
 
-An absolute `XDG_CONFIG_HOME` changes the default configuration directory. Use `FINDO_FILE` and `FINDO_CONFIG` to override the individual paths. Entries appear newest first by default. Run `findo config` to view your settings, `findo backup all` to save a TOML snapshot, or `findo backup list` to find saved backups and their restore paths.
+Run `findo config --paths` to see your active paths, or press **s** then **F3** in the Workbench. Change the defaults with `findo config --library-path`, `--preferences-path`, or `--backup-dir`. Existing files stay in their original locations, so a new library path may show an empty library. [Change storage locations](docs/configuration.md#change-storage-locations)
+
+An absolute `XDG_CONFIG_HOME` changes the configuration directory. Environment variables `FINDO_FILE` and `FINDO_CONFIG` override the saved defaults for their respective files. Run `findo backup all` to save a TOML snapshot, or `findo backup list` to find saved backups and their restore paths.
 
 ## Documentation
 
