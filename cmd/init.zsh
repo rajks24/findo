@@ -176,6 +176,16 @@ function findo {
     edit|rm|restore)
       command findo "$@" || return
       ;;
+    config)
+      command findo "$@" || return
+      for arg in "${@:2}"; do
+        case $arg in
+          --) break ;;
+          --library-path|--library-path=*) _findo_refresh_aliases; return ;;
+        esac
+      done
+      return 0
+      ;;
     *)
       command findo "$@"
       return

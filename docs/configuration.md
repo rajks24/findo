@@ -35,6 +35,8 @@ findo config --backup-dir "$HOME/findo-backups"
 
 In **Settings → F3 Storage paths**, enter absolute file paths and press **Ctrl+S**. Quit and reopen the Workbench to switch files. Change the **Backup folder** field on the main Settings page. To reset a path, clear the field or pass an empty value to the corresponding CLI flag. `FINDO_FILE` and `FINDO_CONFIG` take precedence over saved defaults, and **Storage paths** identifies overrides when they are set.
 
+In integrated zsh, changing the library with `findo config --library-path` also refreshes findo-managed aliases in the current shell.
+
 ## Settings and sorting
 
 Press **s** in the Workbench. Use **↑/↓** to select a setting, **←/→** to change it, and **Ctrl+S** to save. **Esc** discards the changes. Press **R** from the library to reload changes written by another session. A different startup tab takes effect on the next launch.

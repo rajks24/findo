@@ -6,21 +6,61 @@ findo keeps commands, partial commands, snippets, Markdown notes, and zsh aliase
 
 ## Install on macOS or Linux
 
-You need **Go 1.23 or later** to build findo from source. Install **fzf** for `findo search`, `findo history`, and the interactive `findo rm` picker. Enable **zsh integration** for history capture, live shell aliases, and editable prompt insertion. The Workbench runs independently of fzf and zsh.
+All three options work on macOS and Linux. The standalone CLI and Workbench work without zsh. Enable zsh integration for history capture, editable prompt insertion, and live shell aliases.
 
-### macOS
+### Option 1 - Install script
 
-With Homebrew installed, run the following on Apple Silicon or Intel. [Homebrew installation](https://docs.brew.sh/Installation)
+Install the [source build prerequisites](#source-build-prerequisites), then run this from a checkout or extracted copy of the source.
+
+```sh
+./install.sh --zsh
+```
+
+The script builds for your machine, installs to `~/.local/bin`, and enables integration in your zsh startup file. Open a new zsh session afterward. Use `./install.sh` for the standalone CLI and Workbench. Rerun the installer to update after pulling changes. If a source archive extracts without executable permissions, run `sh ./install.sh --zsh`.
+
+### Option 2 - Homebrew
+
+Once the formula is published on the public GitHub repository’s `main` branch, use the same commands on macOS and Linux. Homebrew builds the current development version and installs fzf and shell completions for Bash, zsh, and fish. [Homebrew taps](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap) · [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux)
+
+```sh
+brew tap rajks24/findo https://github.com/rajks24/findo.git
+brew install --HEAD rajks24/findo/findo
+findo --help
+```
+
+Use `brew upgrade --fetch-HEAD rajks24/findo/findo` to pick up changes from `main`. Run `brew uninstall rajks24/findo/findo` to remove the Homebrew package. Your library, preferences, and backups stay in their configured locations. To enable the interactive zsh features, follow the [manual integration setup](#enable-zsh-prompt-integration-manually).
+
+If you are switching from the source installer, use its [uninstall command](#uninstall) first so your shell resolves the Homebrew copy. The uninstall keeps your findo data.
+
+### Option 3 - Manual install
+
+Install the [source build prerequisites](#source-build-prerequisites), then build and install from the findo source directory.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+GOBIN="$HOME/.local/bin" go install .
+```
+
+Once the repository is public at the module path, you can also install from any directory with `GOBIN="$HOME/.local/bin" go install github.com/rajks24/findo@latest`. [Go install documentation](https://go.dev/doc/go-get-install-deprecation)
+
+For either user-local installation, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc` if needed. In fish, use `fish_add_path "$HOME/.local/bin"`. To check the installation, open a new terminal outside the checkout and run:
+
+```sh
+command -v findo
+findo --help
+```
+
+### Source build prerequisites
+
+The install script and manual install require **Go 1.23 or later**. Install **fzf** for `findo search`, `findo history`, and the interactive `findo rm` picker.
+
+On macOS, install the following on Apple Silicon or Intel. The system zsh supports prompt integration. [Homebrew installation](https://docs.brew.sh/Installation)
 
 ```sh
 brew install go fzf
 ```
 
-Use the system zsh for prompt integration.
-
-### Linux
-
-Install the packages for your distribution. You can omit fzf and zsh if you only need the Workbench and direct CLI commands. [fzf installation](https://github.com/junegunn/fzf#installation), [Fedora Go package](https://packages.fedoraproject.org/pkgs/golang/golang/)
+On Linux, use your distribution’s package manager. The zsh package is optional for the standalone CLI and Workbench. [fzf installation](https://github.com/junegunn/fzf#installation) · [Fedora Go package](https://packages.fedoraproject.org/pkgs/golang/golang/)
 
 ```sh
 # Debian or Ubuntu
@@ -32,39 +72,17 @@ sudo dnf install golang fzf zsh
 
 Check `go version`. If your distribution ships an older Go release, use the official Go installer for your architecture. [Install Go](https://go.dev/doc/install)
 
-### Install from source
+### Windows
 
-From a checkout or an extracted copy of the source, run the installer. It builds for your machine and puts `findo` in `~/.local/bin`. The `--zsh` option also enables the prompt integration in your zsh startup file. Open a new zsh session after installation.
-
-```sh
-./install.sh --zsh
-```
-
-Run `./install.sh` for the standalone CLI and Workbench. Rerun the installer after updating your checkout. If your shell needs the install directory on `PATH`, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc` or `~/.bashrc`. In fish, run `fish_add_path "$HOME/.local/bin"`.
-
-Verify the installation from outside the checkout.
-
-```sh
-cd "$HOME"
-command -v findo
-findo --help
-```
-
-### Install with Go from a published repository
-
-Once the repository is public at the module path, you can build and install it from any directory. [Go install documentation](https://go.dev/doc/go-get-install-deprecation)
-
-```sh
-mkdir -p "$HOME/.local/bin"
-GOBIN="$HOME/.local/bin" go install github.com/rajks24/findo@latest
-```
+Native Windows support is on the [roadmap](#roadmap). The current build uses Unix file locking. To try findo on Windows today, open a Linux distribution in WSL and follow the Linux install script or manual install instructions inside that distribution. [Install WSL](https://learn.microsoft.com/en-us/windows/wsl/install)
 
 ### Enable zsh prompt integration manually
 
-If you installed with Go or skipped `--zsh`, add these lines after your alias definitions in your zsh startup file. Run them in your current zsh session to enable the integration there as well.
+Make sure the installed binary is on `PATH`. For a Homebrew install, use the PATH setup printed by the Homebrew installer. For a user-local install, add `$HOME/.local/bin` to `PATH` if needed.
+
+Add this line after your alias definitions in your zsh startup file. Run it in your current zsh session to enable the integration there as well.
 
 ```zsh
-export PATH="$HOME/.local/bin:$PATH"
 eval "$(command findo init zsh)"
 ```
 
@@ -123,6 +141,11 @@ An absolute `XDG_CONFIG_HOME` changes the configuration directory. Environment v
 | [Shell setup](docs/shell-setup.md) | History capture, browsing and overriding zsh aliases, restoring original aliases, and shell completions |
 
 Run `go test ./...` to check the project.
+
+## Roadmap
+
+- [ ] **Stable Homebrew install.** Publish a tagged findo release, add a formula with the release archive checksum to `rajks24/homebrew-tap`, and test `brew install rajks24/tap/findo` on macOS and Linux. [Tap publishing steps](CONTRIBUTING.md#publish-the-stable-one-line-install)
+- [ ] **Native Windows support.** Add Windows file locking and terminal input handling, run CLI and Workbench checks in Windows CI, and publish a Windows build with installation instructions.
 
 ## Contributing and license
 

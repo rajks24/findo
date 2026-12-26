@@ -72,7 +72,7 @@ func TestZshAliasOverrideRestoresExternalDefinition(t *testing.T) {
 	t.Setenv("FINDO_TEST_ALIAS_DIR", dir)
 	for name, content := range map[string]string{
 		"init.zsh": zshIntegration,
-		"findo":    "#!/bin/sh\ncat \"$FINDO_TEST_ALIAS_DIR/$FINDO_TEST_SNAPSHOT\"\n",
+		"findo":    "#!/bin/sh\nif [ \"$1\" = _aliases ]; then cat \"$FINDO_TEST_ALIAS_DIR/$FINDO_TEST_SNAPSHOT\"; fi\n",
 		"original": "demo\x00print saved\x00\x00\x00",
 		"override": "demo\x00print override\x00zsh-override\x00\x00",
 		"edited":   "demo\x00print edited\x00zsh-override\x00\x00",
@@ -94,7 +94,7 @@ _findo_alias_input
 FINDO_TEST_SNAPSHOT=edited
 _findo_refresh_aliases && [[ ${aliases[demo]} == 'print edited' ]] || exit 4
 FINDO_TEST_SNAPSHOT=empty
-_findo_refresh_aliases && [[ ${aliases[demo]} == 'print external' ]] || exit 5
+findo config --library-path=/alternate/commands.toml && [[ ${aliases[demo]} == 'print external' ]] || exit 5
 `)
 	output, err := command.Output()
 	if err != nil {

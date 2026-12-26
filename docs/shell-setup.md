@@ -4,12 +4,11 @@
 
 ## zsh prompt integration
 
-The [source installer](../README.md#install-from-source) can set up zsh automatically with `./install.sh --zsh`. It adds one marked setup block to `${ZDOTDIR:-$HOME}/.zshrc`. Open a new zsh session to load it.
+The [source installer](../README.md#option-1---install-script) can set up zsh automatically with `./install.sh --zsh`. It adds one marked setup block to `${ZDOTDIR:-$HOME}/.zshrc`. Open a new zsh session to load it.
 
-For manual setup, add these lines after your alias definitions in the same startup file. Run them in your current zsh session to enable it there. Check `whence -p findo` from outside the source folder to verify that zsh can resolve the installed binary.
+For manual setup, add this line after your alias definitions in the same startup file. Run it in your current zsh session to enable it there. Check `whence -p findo` from outside the source folder to verify that zsh resolves the intended binary. If you installed with Homebrew, use Homebrew’s PATH setup. If you installed into `~/.local/bin`, add that directory to `PATH` if needed.
 
 ```zsh
-export PATH="$HOME/.local/bin:$PATH"
 eval "$(command findo init zsh)"
 ```
 
